@@ -16,6 +16,7 @@ import {
   MAP_LANDMARKS,
   MAP_LARGE_ASSETS,
   MAP_RIVER_POINTS,
+  MAP_READING_VILLAGE_HOUSES,
   MAP_SHARED_START,
   WORLD_WIDTH,
   WORLD_DEPTH,
@@ -91,6 +92,9 @@ const ERASABLE_SCENERY_ASSETS = new Set([
   "/models/mountain-wildflowers.glb",
   "/models/mountain-rock-cluster.glb",
   "/models/mountain-cushion-shrub.glb",
+  "/models/storybook-cottage.glb",
+  "/models/reading-village-cottage-teal.glb",
+  "/models/reading-village-house-rose.glb",
 ]);
 const INSTANCED_SCENERY_ASSETS = new Set([
   "/models/forest-tree.glb",
@@ -433,7 +437,7 @@ export type MapEditorSelection = {
   splineId?: string;
 };
 export type MapPaintMode = "select" | "brush" | "spline" | "asset" | "erase";
-export type MapDecorationKind = "tree" | "flower" | "rock" | "bush";
+export type MapDecorationKind = "tree" | "flower" | "rock" | "bush" | "house";
 export type MapDecoration = {
   id: string;
   kind: MapDecorationKind;
@@ -654,6 +658,7 @@ function scatterProps(
           MAP_LANDMARKS.readingBookstone,
           MAP_LANDMARKS.storybookCottage,
           MAP_LANDMARKS.readingMushrooms,
+          ...MAP_READING_VILLAGE_HOUSES,
         ].filter((point): point is [number, number] => point !== null)
       : [
           MAP_LANDMARKS.mathAbacus,
@@ -998,18 +1003,29 @@ function updateTerrainSplineRelief(
   return profile;
 }
 
-function styleMountainCreekMaterial(material: THREE.Material) {
+function styleMountainCreekMaterial(
+  material: THREE.Material,
+  riverTime: { value: number },
+) {
   if (!(material instanceof THREE.MeshStandardMaterial)) return material;
   const styled = material.clone();
   styled.metalness = 0.04;
   styled.roughness = 0.34;
   styled.onBeforeCompile = (shader) => {
+    shader.uniforms.uRiverTime = riverTime;
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec2 vRiverUv;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvRiverUv = uv;");
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <common>",
+      "#include <common>\nuniform float uRiverTime;\nvarying vec2 vRiverUv;",
+    );
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <map_fragment>",
-      "#include <map_fragment>\nfloat riverWaterMask = smoothstep(0.035, 0.14, diffuseColor.b - diffuseColor.r) * smoothstep(0.02, 0.12, diffuseColor.g - diffuseColor.r);\nvec3 riverWaterBase = diffuseColor.rgb;\nvec3 riverWaterBright = min(riverWaterBase * vec3(0.82, 1.38, 1.62) + vec3(0.0, 0.025, 0.045), vec3(1.0));\ndiffuseColor.rgb = mix(riverWaterBase, riverWaterBright, riverWaterMask);",
+      "#include <map_fragment>\nfloat riverWaterMask = smoothstep(0.035, 0.14, diffuseColor.b - diffuseColor.r) * smoothstep(0.02, 0.12, diffuseColor.g - diffuseColor.r);\nvec3 riverWaterBase = diffuseColor.rgb;\nvec3 riverWaterBright = min(riverWaterBase * vec3(0.82, 1.38, 1.62) + vec3(0.0, 0.025, 0.045), vec3(1.0));\ndiffuseColor.rgb = mix(riverWaterBase, riverWaterBright, riverWaterMask);\nfloat rippleWave = sin((vRiverUv.y + uRiverTime * 0.045) * 54.0 + sin(vRiverUv.x * 23.0) * 1.4);\nfloat rippleBroken = smoothstep(0.88, 0.99, rippleWave) * smoothstep(0.05, 0.2, sin(vRiverUv.x * 38.0 + vRiverUv.y * 8.0));\nfloat rippleGlow = rippleBroken * riverWaterMask * 0.3;\ndiffuseColor.rgb = min(diffuseColor.rgb + vec3(0.16, 0.38, 0.48) * rippleGlow, vec3(1.0));",
     );
   };
-  styled.customProgramCacheKey = () => "mountain-creek-water-v1";
+  styled.customProgramCacheKey = () => "river-water-flow-ripples-v2";
   return styled;
 }
 
@@ -1064,9 +1080,16 @@ function placeModel(
   model.traverse((object) => {
     if (object instanceof THREE.Mesh) {
       if (mountainCreek) {
-        object.material = Array.isArray(object.material)
-          ? object.material.map(styleMountainCreekMaterial)
-          : styleMountainCreekMaterial(object.material);
+        const riverTime = scene.userData.riverTimeUniform as
+          | { value: number }
+          | undefined;
+        if (riverTime) {
+          object.material = Array.isArray(object.material)
+            ? object.material.map((material) =>
+                styleMountainCreekMaterial(material, riverTime),
+              )
+            : styleMountainCreekMaterial(object.material, riverTime);
+        }
       }
       object.castShadow = castShadow;
       object.receiveShadow = true;
@@ -1789,7 +1812,8 @@ function addVisibleLayerAssets(
         rotation,
         stretchX,
         stretchZ,
-        layer.url === "/models/mountain-creek-segment.glb",
+        layer.url === "/models/mountain-creek-segment.glb" ||
+          layer.url === "/models/creek-open-segment-v2.glb",
         layer.url !== CLIFF_SPLINE_URL,
         layer.url === CLIFF_SPLINE_URL,
       );
@@ -1800,6 +1824,8 @@ function addVisibleLayerAssets(
         if (ERASABLE_SCENERY_ASSETS.has(layer.url)) {
           const erasedId = `scenery:${layer.url}:${index}`;
           model.userData.mapErasableId = erasedId;
+          if (layer.url.includes("cottage") || layer.url.includes("house"))
+            model.userData.mapEraserRadius = 2.2;
         }
         const assetKey = EDITABLE_ASSETS[layer.url];
         if (assetKey && index === 0) model.userData.mapAssetKey = assetKey;
@@ -2304,6 +2330,8 @@ export function IsoWorldScene({
     resourceObserver?.observe({ type: "resource", buffered: true });
 
     const scene = new THREE.Scene();
+    const riverTimeUniform = { value: 0 };
+    scene.userData.riverTimeUniform = riverTimeUniform;
     const mapFogState = createMapFogState();
     scene.userData.mapFogState = mapFogState;
     scene.userData.layoutKey = layoutKey;
@@ -2983,11 +3011,25 @@ export function IsoWorldScene({
     ]);
     addLayer(
       "/models/storybook-cottage.glb",
-      oneLandmark(
-        "storybookCottage",
+      oneLandmark("storybookCottage", 3.2, assetRotations.storybookCottage ?? 0),
+    );
+    addLayer(
+      "/models/reading-village-cottage-teal.glb",
+      MAP_READING_VILLAGE_HOUSES.filter((_, index) => index % 2 === 0).map(([x, z], index) => [
+        x,
+        z,
         3.2,
-        assetRotations.storybookCottage ?? 0,
-      ),
+        (assetRotations.storybookCottage ?? 0) + index * 0.7,
+      ] as [number, number, number, number]),
+    );
+    addLayer(
+      "/models/reading-village-house-rose.glb",
+      MAP_READING_VILLAGE_HOUSES.filter((_, index) => index % 2 === 1).map(([x, z], index) => [
+        x,
+        z,
+        3.2,
+        (assetRotations.storybookCottage ?? 0) - index * 0.6,
+      ] as [number, number, number, number]),
     );
     addLayer(
       "/models/mountain-observatory.glb",
@@ -3276,12 +3318,25 @@ export function IsoWorldScene({
         bush: mountain
           ? ["/models/mountain-cushion-shrub.glb"]
           : ["/models/forest-understory.glb"],
+        house: [
+          "/models/storybook-cottage.glb",
+          "/models/reading-village-cottage-teal.glb",
+          "/models/reading-village-house-rose.glb",
+        ],
       };
       const options = choices[kind];
       const cellX = Math.floor(x / 3);
       const cellZ = Math.floor(z / 3);
       const kindSalt =
-        kind === "tree" ? 1 : kind === "flower" ? 2 : kind === "rock" ? 3 : 4;
+        kind === "tree"
+          ? 1
+          : kind === "flower"
+            ? 2
+            : kind === "rock"
+              ? 3
+              : kind === "bush"
+                ? 4
+                : 5;
       const choiceIndex =
         Math.abs(
           (cellX * 73856093) ^ (cellZ * 19349663) ^ (kindSalt * 83492791),
@@ -3327,6 +3382,8 @@ export function IsoWorldScene({
               ? 1.5
               : kind === "rock"
                 ? 1.6
+              : kind === "house"
+                ? 3.2
                 : 1.7;
         previewSpecs = [{ url: modelUrl, x, z, height, rotation: 0 }];
       } else {
@@ -3469,7 +3526,12 @@ export function IsoWorldScene({
           if (!id || !model.visible) continue;
           const modelX = model.userData.mapX as number;
           const modelZ = model.userData.mapZ as number;
-          if (Math.hypot(modelX - x, modelZ - z) <= MAP_ERASER_RADIUS) {
+          const footprint =
+            (model.userData.mapEraserRadius as number | undefined) ?? 0;
+          if (
+            Math.hypot(modelX - x, modelZ - z) <=
+            MAP_ERASER_RADIUS + footprint
+          ) {
             setInstanceVisible(model, false);
             erased.push(id);
           }
@@ -3977,6 +4039,8 @@ export function IsoWorldScene({
                   ? 1.5
                   : decoration.kind === "rock"
                     ? 1.6
+                  : decoration.kind === "house"
+                    ? 3.2
                     : 1.7;
             const model = placeModel(
               scene,
@@ -4372,6 +4436,7 @@ export function IsoWorldScene({
       if (time - lastGrassFrame >= 1000 / 30) {
         lastGrassFrame = time;
         const seconds = time / 1000;
+        riverTimeUniform.value = seconds;
         camera.updateMatrixWorld(true);
         const cameraRight = new THREE.Vector3(1, 0, 0).applyQuaternion(
           camera.quaternion,
@@ -4661,21 +4726,6 @@ export function IsoWorldScene({
   }, [
     containerRef,
     layoutKey,
-    stageLayout,
-    sharedStart,
-    landmarks,
-    assetRotations.mathAbacus,
-    assetRotations.mathCrystals,
-    assetRotations.mountainObservatory,
-    assetRotations.readingArch,
-    assetRotations.readingBlossom,
-    assetRotations.readingBookstone,
-    assetRotations.readingMushrooms,
-    assetRotations.readingTree,
-    assetRotations.readingTreeLibrary,
-    assetRotations.storybookCottage,
-    decorations,
-    splineElements,
     onDialogueBubblePosition,
     sceneHmrRevision,
   ]);

@@ -4,6 +4,7 @@ type Point = [number, number];
 type LandmarkName = "readingTree" | "readingBlossom" | "readingArch" | "readingTreeLibrary" | "readingBookstone" | "storybookCottage" | "readingMushrooms" | "mathAbacus" | "mathCrystals" | "mountainObservatory";
 type MapLayout = {
 	landmarks: Record<LandmarkName, Point | null>;
+	readingVillageHouses: Point[];
 	stages: { reading: Point[]; math: Point[] };
 	river: Point[];
 	splines: { id: string; type: "river" | "fence" | "cliff" | "talus"; points: Point[] }[];
@@ -32,6 +33,7 @@ export const WORLD_PIXEL_HEIGHT = WORLD_DEPTH * WORLD_SCALE * WORLD_PITCH;
 export const MAP_SHARED_START = layout.sharedStart;
 export const MAP_DIRECTION_SIGN_POSITION = layout.directionSign;
 export const MAP_LANDMARKS = layout.landmarks;
+export const MAP_READING_VILLAGE_HOUSES = layout.readingVillageHouses;
 export type MapLandmarkKey = keyof typeof MAP_LANDMARKS;
 export type MapLandmarkLayout = Record<MapLandmarkKey, readonly [number, number] | null>;
 export const MAP_RIVER_POINTS = layout.river;
@@ -62,6 +64,7 @@ export function mountainBlendAt(x: number, z: number) {
 
 export const MAP_LARGE_ASSETS = [
 	...Object.values(MAP_LANDMARKS).filter((point): point is Point => point !== null),
+	...MAP_READING_VILLAGE_HOUSES,
 	...layout.largeAssets,
 ];
 export const READING_STOPS = layout.stages.reading.map(([x, z]) => [x / MAP_WORLD_WIDTH, z / MAP_WORLD_DEPTH] as const);

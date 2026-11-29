@@ -54,6 +54,11 @@ const MAP_BRUSH_ASSETS: Record<MapDecoration["kind"], { label: string; modelUrl:
 		{ label: "Arbre de lecture", modelUrl: "/models/reading-tree.glb" },
 		{ label: "Sapin de montagne", modelUrl: "/models/mountain-fir.glb" },
 	],
+	house: [
+		{ label: "Maison conte", modelUrl: "/models/storybook-cottage.glb" },
+		{ label: "Maison turquoise", modelUrl: "/models/reading-village-cottage-teal.glb" },
+		{ label: "Maison rose", modelUrl: "/models/reading-village-house-rose.glb" },
+	],
 	flower: [
 		{ label: "Fleurs de forêt", modelUrl: "/models/map-forest-flower-patch.glb" },
 		{ label: "Arbre fleuri", modelUrl: "/models/map-blossom-tree.glb" },
@@ -188,7 +193,7 @@ export function MapSelectScreen({ save, selection, onHeroChange, onSelectStage, 
 	decorationsRef.current = decorations;
 	const [paintMode, setPaintMode] = useState<MapPaintMode>("select");
 	const [brushKind, setBrushKind] = useState<MapDecoration["kind"]>("tree");
-	const [brushModels, setBrushModels] = useState<Record<MapDecoration["kind"], string>>({ tree: AUTOMATIC_BRUSH_MODEL, flower: AUTOMATIC_BRUSH_MODEL, rock: AUTOMATIC_BRUSH_MODEL, bush: AUTOMATIC_BRUSH_MODEL });
+	const [brushModels, setBrushModels] = useState<Record<MapDecoration["kind"], string>>({ tree: AUTOMATIC_BRUSH_MODEL, flower: AUTOMATIC_BRUSH_MODEL, rock: AUTOMATIC_BRUSH_MODEL, bush: AUTOMATIC_BRUSH_MODEL, house: AUTOMATIC_BRUSH_MODEL });
 	const brushStrokeRef = useRef<{ x: number; z: number; untilNext: number } | null>(null);
 	const [editorMessage, setEditorMessage] = useState("");
 	const saveMapLayout = async () => {
@@ -266,15 +271,16 @@ export function MapSelectScreen({ save, selection, onHeroChange, onSelectStage, 
 					flower: mountain ? ["/models/mountain-wildflowers.glb"] : ["/models/map-forest-flower-patch.glb", "/models/map-blossom-tree.glb"],
 					rock: mountain ? ["/models/mountain-rock-cluster.glb"] : ["/models/mossy-boulders.glb", "/models/map-riverbank-rock-cluster.glb"],
 					bush: mountain ? ["/models/mountain-cushion-shrub.glb"] : ["/models/forest-understory.glb"],
+					house: ["/models/storybook-cottage.glb", "/models/reading-village-cottage-teal.glb", "/models/reading-village-house-rose.glb"],
 				};
 				const options = biomeModels[kind];
 				modelUrl = options[Math.floor(Math.random() * options.length)];
 			}
-			return { id: crypto.randomUUID(), kind, x: px, z: pz, modelUrl, scale: 0.72 + Math.random() * 0.68, rotation: Math.random() * Math.PI * 2 };
+			return { id: crypto.randomUUID(), kind, x: px, z: pz, modelUrl, scale: kind === "house" ? 0.82 + Math.random() * 0.3 : 0.72 + Math.random() * 0.68, rotation: Math.random() * Math.PI * 2 };
 		};
 		if (paintMode === "erase") {
 			const radius = MAP_ERASER_RADIUS;
-			const next = decorationsRef.current.filter((item) => Math.hypot(item.x - x, item.z - z) > radius);
+			const next = decorationsRef.current.filter((item) => Math.hypot(item.x - x, item.z - z) > radius + (item.kind === "house" ? 1.5 * item.scale : 0));
 			if (next.length !== decorationsRef.current.length) { decorationsRef.current = next; setDecorations(next); }
 			brushStrokeRef.current = { x, z, untilNext: 0 };
 			return;
@@ -285,7 +291,7 @@ export function MapSelectScreen({ save, selection, onHeroChange, onSelectStage, 
 			const next = [...decorationsRef.current, first];
 			decorationsRef.current = next;
 			setDecorations(next);
-			brushStrokeRef.current = { x, z, untilNext: 2.4 + Math.random() * 2.8 };
+			brushStrokeRef.current = { x, z, untilNext: brushKind === "house" ? 8 + Math.random() * 4 : 2.4 + Math.random() * 2.8 };
 			return;
 		}
 		const dx = x - stroke.x;
@@ -304,7 +310,7 @@ export function MapSelectScreen({ save, selection, onHeroChange, onSelectStage, 
 			const px = x - directionX * (distance - travelled) - directionZ * jitter;
 			const pz = z - directionZ * (distance - travelled) + directionX * jitter;
 			additions.push(makeDecoration(px, pz));
-			travelled += 2.4 + Math.random() * 2.8;
+			travelled += brushKind === "house" ? 8 + Math.random() * 4 : 2.4 + Math.random() * 2.8;
 		}
 		const next = [...decorationsRef.current, ...additions];
 		decorationsRef.current = next;
@@ -485,8 +491,7 @@ export function MapSelectScreen({ save, selection, onHeroChange, onSelectStage, 
 			};
 		}),
 	];
-	const splineTopology = splineElements.map(({ id, type, points }) => [id, type, points.length]);
-	const mapLayoutKey = `${MAP_WORLD_WIDTH}x${MAP_WORLD_DEPTH}:${JSON.stringify(sharedStart)}:${JSON.stringify(stageLayout)}:${JSON.stringify(splineTopology)}:${JSON.stringify(landmarks)}:${JSON.stringify(assetRotations)}:${stageMarkers.map(({ region, index }) => `${region}-${index}`).join(",")}`;
+	const mapLayoutKey = `${MAP_WORLD_WIDTH}x${MAP_WORLD_DEPTH}:${stageMarkers.map(({ region, index }) => `${region}-${index}`).join(",")}`;
 	const selectedMapPosition = editorTarget?.kind === "asset" && editorTarget.key
 		? landmarks[editorTarget.key]
 		: editorTarget?.kind === "stage" && editorTarget.region
@@ -649,8 +654,8 @@ export function MapSelectScreen({ save, selection, onHeroChange, onSelectStage, 
 					{paintMode !== "select" && <div className="min-h-32 rounded-xl border border-white/10 bg-slate-900/60 p-2.5">
 					<p className="mb-2 text-[10px] font-black uppercase tracking-[0.16em] text-white/50">Éléments à poser</p>
 					{paintMode === "brush" && <section className="mt-1">
-						<div className="mb-2 grid grid-cols-2 gap-1">{([ ["tree", "🌲 Arbres"], ["flower", "🌼 Fleurs"], ["rock", "🪨 Rochers"], ["bush", "🌿 Buissons"] ] as [MapDecoration["kind"], string][]).map(([kind, label]) => <button key={kind} type="button" aria-pressed={brushKind === kind} onClick={() => setBrushKind(kind)} className={`rounded-lg border px-2 py-1.5 text-[10px] font-bold ${brushKind === kind ? "border-cyan-300 bg-cyan-800/50 text-white" : "border-white/10 bg-white/5 text-white/65"}`}>{label}</button>)}</div>
-						<p className="mb-1.5 text-[10px] font-black uppercase tracking-[0.14em] text-white/55">Modèles · {brushKind === "tree" ? "arbres" : brushKind === "flower" ? "fleurs" : brushKind === "rock" ? "rochers" : "buissons"}</p>
+						<div className="mb-2 grid grid-cols-2 gap-1">{([ ["tree", "🌲 Arbres"], ["flower", "🌼 Fleurs"], ["rock", "🪨 Rochers"], ["bush", "🌿 Buissons"], ["house", "🏠 Maisons"] ] as [MapDecoration["kind"], string][]).map(([kind, label]) => <button key={kind} type="button" aria-pressed={brushKind === kind} onClick={() => setBrushKind(kind)} className={`rounded-lg border px-2 py-1.5 text-[10px] font-bold ${brushKind === kind ? "border-cyan-300 bg-cyan-800/50 text-white" : "border-white/10 bg-white/5 text-white/65"}`}>{label}</button>)}</div>
+						<p className="mb-1.5 text-[10px] font-black uppercase tracking-[0.14em] text-white/55">Modèles · {brushKind === "tree" ? "arbres" : brushKind === "flower" ? "fleurs" : brushKind === "rock" ? "rochers" : brushKind === "house" ? "maisons" : "buissons"}</p>
 						<button type="button" aria-pressed={brushModels[brushKind] === AUTOMATIC_BRUSH_MODEL} onClick={() => setBrushModels((current) => ({ ...current, [brushKind]: AUTOMATIC_BRUSH_MODEL }))} className={`mb-1.5 w-full rounded-lg border px-2 py-2 text-left text-[10px] font-bold ${brushModels[brushKind] === AUTOMATIC_BRUSH_MODEL ? "border-emerald-300 bg-emerald-700/30 text-white" : "border-white/10 bg-white/5 text-white/70"}`}>✨ Automatique · aléatoire selon le biome</button>
 						<div className="grid grid-cols-2 gap-1.5">{MAP_BRUSH_ASSETS[brushKind].map(({ label, modelUrl }) => <button key={modelUrl} type="button" aria-pressed={brushModels[brushKind] === modelUrl} onClick={() => setBrushModels((current) => ({ ...current, [brushKind]: modelUrl }))} className={`rounded-lg border px-2 py-2 text-left text-[10px] font-semibold ${brushModels[brushKind] === modelUrl ? "border-emerald-300 bg-emerald-700/30 text-white" : "border-white/10 bg-white/5 text-white/70"}`}>{label}</button>)}</div>
 						<p className="mt-1.5 text-[10px] text-white/50">Automatique choisit un modèle compatible à chaque élément peint.</p>

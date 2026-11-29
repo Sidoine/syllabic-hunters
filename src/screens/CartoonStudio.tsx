@@ -4,6 +4,7 @@ import { assetUrl } from "../lib/assets";
 import {
 	CARTOON_STAGES,
 	INITIAL_CARTOON_SCENES,
+	READING_VICTORY_SCENES,
 	type CartoonAssetKind,
 	type CartoonScene,
 	type CartoonStageId,
@@ -12,6 +13,7 @@ import {
 
 const PROJECT_KEY = "syllabic-hunters-cartoon-studio-v1";
 const PROJECT_MUSIC_KEY = "syllabic-hunters-cartoon-studio-music-v1";
+const PROJECTS_KEY = "syllabic-hunters-cartoon-studio-projects-v1";
 const DB_NAME = "syllabic-hunters-cartoon-studio";
 const DB_STORE = "assets";
 const MUSIC_ASSET_KEY = "project:background-music";
@@ -146,6 +148,40 @@ function loadScenes(): CartoonScene[] {
 		// Une sauvegarde locale illisible repart des scènes de départ.
 	}
 	return freshScenes();
+}
+
+type CartoonProject = { id: string; name: string };
+function loadProjects(): CartoonProject[] {
+	try {
+		const value = JSON.parse(localStorage.getItem(PROJECTS_KEY) ?? "null");
+		if (Array.isArray(value) && value.length) {
+			const projects = value.filter((item) => typeof item?.id === "string" && typeof item?.name === "string");
+			if (!projects.some((item) => item.id === "reading-victory")) projects.push({ id: "reading-victory", name: "La victoire de la région Lecture" });
+			return projects;
+		}
+	} catch { /* migration vers le projet existant */ }
+	return [{ id: "main", name: "L'arrivée du Roi Chuuut" }, { id: "reading-victory", name: "La victoire de la région Lecture" }];
+}
+function loadProjectScenes(id: string) {
+	if (id === "main") return loadScenes();
+	try {
+		const saved = JSON.parse(localStorage.getItem(`${PROJECT_KEY}:${id}`) ?? "null");
+		if (Array.isArray(saved)) {
+			if (id !== "reading-victory") return saved;
+			const storedScenes = new Map(saved.filter((item) => typeof item?.id === "string").map((item) => [item.id, item]));
+			return READING_VICTORY_SCENES.map((template) => {
+				const item = storedScenes.get(template.id);
+				if (!item) return { ...template, approved: {}, assets: {} };
+				const oldPromptsShowHero = /héros|compagnon|deux amis|les amis/i.test(`${item.imagePrompt} ${item.motionPrompt}`);
+				return {
+					...template,
+					...item,
+					...(oldPromptsShowHero ? { imagePrompt: template.imagePrompt, motionPrompt: template.motionPrompt, approved: {} } : {}),
+				};
+			});
+		}
+	} catch { /* nouveau projet */ }
+	return id === "reading-victory" ? READING_VICTORY_SCENES.map((scene) => ({ ...scene, approved: {}, assets: {} })) : freshScenes();
 }
 
 function loadMusicState() {
@@ -369,7 +405,9 @@ function approvedCount(scene: CartoonScene) {
 }
 
 export function CartoonStudio() {
-	const [scenes, setScenes] = useState<CartoonScene[]>(loadScenes);
+	const [projects, setProjects] = useState<CartoonProject[]>(loadProjects);
+	const [activeProjectId, setActiveProjectId] = useState("reading-victory");
+	const [scenes, setScenes] = useState<CartoonScene[]>(() => loadProjectScenes("reading-victory"));
 	const [activeSceneId, setActiveSceneId] = useState(scenes[0]?.id ?? INITIAL_CARTOON_SCENES[0].id);
 	const [activeStage, setActiveStage] = useState<CartoonStageId>(() => firstUnapproved(scenes[0] ?? INITIAL_CARTOON_SCENES[0]));
 	const [initialMusicState] = useState(loadMusicState);
@@ -404,9 +442,30 @@ export function CartoonStudio() {
 	);
 
 	useEffect(() => {
-		try { localStorage.setItem(PROJECT_KEY, JSON.stringify(scenes)); }
+		try { localStorage.setItem(activeProjectId === "main" ? PROJECT_KEY : `${PROJECT_KEY}:${activeProjectId}`, JSON.stringify(scenes)); }
 		catch { setStorageWarning("La sauvegarde des textes est indisponible dans ce navigateur."); }
-	}, [scenes]);
+	}, [scenes, activeProjectId]);
+
+	useEffect(() => { try { localStorage.setItem(PROJECTS_KEY, JSON.stringify(projects)); } catch { /* */ } }, [projects]);
+
+	const createProject = () => {
+		const number = projects.length + 1;
+		const project = { id: `cartoon-${Date.now()}`, name: `Nouveau dessin animé ${number}` };
+		setProjects((current) => [...current, project]);
+		setActiveProjectId(project.id);
+		setScenes(freshScenes());
+		setActiveSceneId(INITIAL_CARTOON_SCENES[0].id);
+		setActiveStage(firstUnapproved(INITIAL_CARTOON_SCENES[0]));
+		clearAssembly();
+	};
+	const switchProject = (id: string) => {
+		setActiveProjectId(id);
+		const next = loadProjectScenes(id);
+		setScenes(next);
+		setActiveSceneId(next[0]?.id ?? INITIAL_CARTOON_SCENES[0].id);
+		setActiveStage(firstUnapproved(next[0] ?? INITIAL_CARTOON_SCENES[0]));
+		clearAssembly();
+	};
 
 	useEffect(() => {
 		try { localStorage.setItem(PROJECT_MUSIC_KEY, JSON.stringify({ prompt: musicPrompt, assetName: musicAssetName, approved: musicApproved })); }
@@ -689,6 +748,13 @@ export function CartoonStudio() {
 
 			<main className="mx-auto grid max-w-[1500px] gap-5 px-4 py-5 sm:px-7 lg:grid-cols-[270px_minmax(0,1fr)]">
 				<aside className="space-y-4">
+					<section className="rounded-3xl border border-white/10 bg-[#1a1730] p-4 shadow-xl">
+						<label htmlFor="cartoon-project" className="mb-2 block text-xs font-black uppercase tracking-widest text-violet-200">Dessin animé</label>
+						<select id="cartoon-project" value={activeProjectId} onChange={(event) => switchProject(event.target.value)} className="w-full rounded-xl border border-white/15 bg-[#24203e] px-3 py-2.5 text-sm font-bold text-white">
+							{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
+						</select>
+						<button type="button" onClick={createProject} className="mt-3 w-full rounded-xl border border-cyan-200/30 bg-cyan-300/10 px-3 py-2.5 text-sm font-black text-cyan-100 transition hover:bg-cyan-300/20">＋ Créer un dessin animé</button>
+					</section>
 					<section className="rounded-3xl border border-white/10 bg-[#1a1730] p-4 shadow-xl">
 						<div className="mb-3 flex items-center justify-between">
 							<h2 className="font-black">Séquences</h2>
