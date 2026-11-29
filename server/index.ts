@@ -61,7 +61,14 @@ app.put("/api/dev/map-layout", async (request, response) => {
   if (!layout || keys.some((key) => !Array.isArray(layout[key]) || layout[key].length !== 2 || layout[key].some((v) => typeof v !== "number" || !Number.isFinite(v)))) {
     response.status(400).json({ error: "Coordonnées de carte invalides." }); return;
   }
-  try { await writeFile(mapLayoutFile, `${JSON.stringify(body.landmarks ? body : layout, null, 2)}\n`); response.json({ ok: true }); }
+  try {
+    const current = JSON.parse(await readFile(mapLayoutFile, "utf8")) as Record<string, unknown>;
+    const next = body.landmarks
+      ? { ...current, ...body, landmarks: { ...(current.landmarks as Record<string, unknown>), ...(body.landmarks as Record<string, unknown>) } }
+      : { ...current, ...layout, landmarks: { ...(current.landmarks as Record<string, unknown>), ...layout } };
+    await writeFile(mapLayoutFile, `${JSON.stringify(next, null, 2)}\n`);
+    response.json({ ok: true });
+  }
   catch { response.status(500).json({ error: "Impossible d’enregistrer le plan de carte." }); }
 });
 

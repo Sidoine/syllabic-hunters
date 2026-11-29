@@ -11,7 +11,7 @@ import type { Save } from "../lib/storage";
 import { HeroCarousel3D, type HeroOption } from "../components/HeroCarousel3D";
 import { isMathMissionUnlocked } from "./Math";
 import { chapterMissions, isMissionUnlocked } from "./Map";
-import { MAP_ERASER_RADIUS, MAP_LANDMARKS, MAP_RIVER_POINTS, MAP_SHARED_START, MAP_WORLD_DEPTH, MAP_WORLD_WIDTH, MATH_STOPS, mountainBlendAt, READING_STOPS, WORLD_PIXEL_HEIGHT, WORLD_PIXEL_WIDTH, type MapLandmarkKey, type MapLandmarkLayout } from "./map-layout";
+import { MAP_DECORATIONS, MAP_ERASED_DECORATIONS, MAP_ERASER_RADIUS, MAP_LANDMARKS, MAP_ROTATIONS, MAP_SHARED_START, MAP_SPLINES, MAP_STAGE_LAYOUT, MAP_WORLD_DEPTH, MAP_WORLD_WIDTH, MATH_STOPS, mountainBlendAt, READING_STOPS, WORLD_PIXEL_HEIGHT, WORLD_PIXEL_WIDTH, type MapLandmarkKey, type MapLandmarkLayout } from "./map-layout";
 import {
 	IsoWorldScene,
 	type MapEditorSelection,
@@ -107,10 +107,10 @@ export function MapSelectScreen({ save, selection, onHeroChange, onSelectStage, 
 	const [pendingHero, setPendingHero] = useState(save.hero);
 	const [heroSaving, setHeroSaving] = useState(false);
 	const [heroSaveError, setHeroSaveError] = useState("");
-	const [landmarks, setLandmarks] = useState<MapLandmarkLayout>(MAP_LANDMARKS);
-	const [stageLayout, setStageLayout] = useState({ reading: READING_STOPS.map(([x, z]) => [x * MAP_WORLD_WIDTH, z * MAP_WORLD_DEPTH] as [number, number]), math: MATH_STOPS.map(([x, z]) => [x * MAP_WORLD_WIDTH, z * MAP_WORLD_DEPTH] as [number, number]) });
+	const [landmarks, setLandmarks] = useState<MapLandmarkLayout>({ ...MAP_LANDMARKS });
+	const [stageLayout, setStageLayout] = useState({ reading: MAP_STAGE_LAYOUT.reading.map(([x, z]) => [x, z] as [number, number]), math: MAP_STAGE_LAYOUT.math.map(([x, z]) => [x, z] as [number, number]) });
 	const [sharedStart, setSharedStart] = useState<[number, number]>([...MAP_SHARED_START]);
-	const [splineElements, setSplineElements] = useState<MapSplineElement[]>([{ id: "river-main", type: "river", points: MAP_RIVER_POINTS.map(([x, z]) => [x, z]) }]);
+	const [splineElements, setSplineElements] = useState<MapSplineElement[]>(MAP_SPLINES.map((spline) => ({ ...spline, points: spline.points.map(([x, z]) => [x, z]) })));
 	const [splineType, setSplineType] = useState<MapSplineType>("river");
 	const [editorOpen, setEditorOpen] = useState(false);
 	const [chapterDocs, setChapterDocs] = useState({ reading: CHAPTERS, math: MATH_CHAPTERS });
@@ -181,9 +181,9 @@ export function MapSelectScreen({ save, selection, onHeroChange, onSelectStage, 
 	const [landmarkKey, setLandmarkKey] = useState<keyof typeof MAP_LANDMARKS>("readingTree");
 	const [pendingAssetKey, setPendingAssetKey] = useState<MapLandmarkKey | null>(null);
 	const [editorTarget, setEditorTarget] = useState<MapEditorSelection | null>(null);
-	const [assetRotations, setAssetRotations] = useState<Record<string, number>>({});
-	const [decorations, setDecorations] = useState<MapDecoration[]>([]);
-	const [erasedDecorations, setErasedDecorations] = useState<string[]>([]);
+	const [assetRotations, setAssetRotations] = useState<Record<string, number>>({ ...MAP_ROTATIONS });
+	const [decorations, setDecorations] = useState<MapDecoration[]>(MAP_DECORATIONS.map((item) => ({ ...item })));
+	const [erasedDecorations, setErasedDecorations] = useState<string[]>([...MAP_ERASED_DECORATIONS]);
 	const decorationsRef = useRef(decorations);
 	decorationsRef.current = decorations;
 	const [paintMode, setPaintMode] = useState<MapPaintMode>("select");
@@ -191,10 +191,6 @@ export function MapSelectScreen({ save, selection, onHeroChange, onSelectStage, 
 	const [brushModels, setBrushModels] = useState<Record<MapDecoration["kind"], string>>({ tree: AUTOMATIC_BRUSH_MODEL, flower: AUTOMATIC_BRUSH_MODEL, rock: AUTOMATIC_BRUSH_MODEL, bush: AUTOMATIC_BRUSH_MODEL });
 	const brushStrokeRef = useRef<{ x: number; z: number; untilNext: number } | null>(null);
 	const [editorMessage, setEditorMessage] = useState("");
-	useEffect(() => {
-		if (!import.meta.env.DEV) return;
-		void fetch("/api/dev/map-layout").then((r) => r.ok ? r.json() : null).then((data) => { if (data) { setLandmarks({ ...MAP_LANDMARKS, ...(data.landmarks ?? data) }); if (data.stages) setStageLayout(data.stages); if (Array.isArray(data.splines)) setSplineElements(data.splines); else if (data.river) setSplineElements([{ id: "river-main", type: "river", points: data.river }]); if (data.rotations) setAssetRotations(data.rotations); if (data.sharedStart) setSharedStart(data.sharedStart); if (data.decorations) setDecorations(data.decorations); if (data.erasedDecorations) setErasedDecorations(data.erasedDecorations); } }).catch(() => undefined);
-	}, []);
 	const saveMapLayout = async () => {
 		try {
 			const response = await fetch("/api/dev/map-layout", {

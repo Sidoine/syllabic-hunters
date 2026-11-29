@@ -477,5 +477,50 @@
   "erasedDecorations": [
     "scenery:/models/forest-understory.glb:44",
     "scenery:/models/map-forest-flower-patch.glb:3"
+  ],
+  "directionSign": [
+    68,
+    28
+  ],
+  "bridgePositions": [
+    [
+      27.2,
+      29.1
+    ]
+  ],
+  "bridgeRotation": 1.73,
+  "riverContinuationTarget": [
+    28,
+    28
+  ],
+  "largeAssets": [
+    [
+      16,
+      49
+    ],
+    [
+      19,
+      52
+    ],
+    [
+      22,
+      50
+    ],
+    [
+      25,
+      53
+    ],
+    [
+      16.5,
+      52
+    ],
+    [
+      20.5,
+      54
+    ],
+    [
+      23,
+      56
+    ]
   ]
 }

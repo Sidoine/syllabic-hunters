@@ -654,12 +654,12 @@ function scatterProps(
           MAP_LANDMARKS.readingBookstone,
           MAP_LANDMARKS.storybookCottage,
           MAP_LANDMARKS.readingMushrooms,
-        ]
+        ].filter((point): point is [number, number] => point !== null)
       : [
           MAP_LANDMARKS.mathAbacus,
           MAP_LANDMARKS.mathCrystals,
           MAP_LANDMARKS.mountainObservatory,
-        ];
+        ].filter((point): point is [number, number] => point !== null);
   const placements: [number, number, number, number, number, number][] = [];
   let attempts = 0;
   while (placements.length < count && attempts++ < count * 30) {
@@ -4687,4 +4687,3 @@ export function IsoWorldScene({
     />
   );
 }
-
