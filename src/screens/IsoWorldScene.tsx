@@ -4650,9 +4650,9 @@ export function IsoWorldScene({
       forestGround.dispose();
       mountainGround.dispose();
       mapFogState.texture.dispose();
-      butterflyWingTextures.forEach((texture) => texture.dispose());
+      butterflyWingTextures.forEach((texture) => { texture.dispose(); });
       butterflyAtlas.dispose();
-      butterflyWingMaterials.forEach((material) => material.dispose());
+      butterflyWingMaterials.forEach((material) => { material.dispose(); });
       butterflyBodyMaterial.dispose();
       renderer.dispose();
       host.removeChild(renderer.domElement);
@@ -4687,3 +4687,4 @@ export function IsoWorldScene({
     />
   );
 }
+

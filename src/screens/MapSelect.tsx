@@ -376,7 +376,7 @@ export function MapSelectScreen({ save, selection, onHeroChange, onSelectStage, 
 			speak(speakable(introText), { recordedText: introText, character, file: introLine ? dialogueAudioFile(introLine, masculine) : undefined, masculine });
 		}
 		return () => stopSpeech();
-	}, [introText, introLine?.who, save.hero, save.settings.autoRead]);
+	}, [introText, introLine, save.hero, save.settings.autoRead]);
 	const advanceIntro = () => {
 		stopSpeech();
 		if (!dialogueView || !introLine) return;
@@ -533,6 +533,13 @@ export function MapSelectScreen({ save, selection, onHeroChange, onSelectStage, 
 		panel.scrollTop = drag.top - (event.clientY - drag.y);
 	};
 
+	const stageSelection = editorTarget?.kind === "stage" ? editorTarget : null;
+	const stageRegion = stageSelection?.region;
+	const splineSelection = editorTarget?.kind === "splinePoint" ? editorTarget : null;
+	const splineId = splineSelection?.splineId;
+	const assetSelection = editorTarget?.kind === "asset" ? editorTarget : null;
+	const assetKey = assetSelection?.key;
+
 	return (
 		<main className="fixed inset-0 z-40 overflow-hidden bg-[#172b37] text-white">
 			<section
@@ -552,13 +559,13 @@ export function MapSelectScreen({ save, selection, onHeroChange, onSelectStage, 
 						const first = MISSIONS.find((mission) => mission.chapter === chapter.id);
 						const unlocked = first ? isMissionUnlocked(save, first) : false;
 						const current = selected.region === "reading" && selected.chapter === chapter.id;
-						return <MapStop key={`read-${chapter.id}`} chapter={chapter} region="reading" unlocked={unlocked || editorOpen} done={chapterComplete(chapter, save)} current={current} confirming={current && armed} onClick={() => (editorOpen ? (setPaintMode("select"), setEditorTarget({ kind: "stage", region: "reading", index: chapter.id })) : unlocked && chooseStage("reading", chapter.id, () => onReading(chapter.id)))} />;
+						return <MapStop key={`read-${chapter.id}`} chapter={chapter} region="reading" unlocked={unlocked || editorOpen} done={chapterComplete(chapter, save)} current={current} confirming={current && armed} onClick={() => { if (editorOpen) { setPaintMode("select"); setEditorTarget({ kind: "stage", region: "reading", index: chapter.id }); } else if (unlocked) chooseStage("reading", chapter.id, () => onReading(chapter.id)); }} />;
 					})}
 					{chapterDocs.math.map((chapter) => {
 						const first = mathChapterMissions(chapter.id)[0];
 						const unlocked = first ? isMathMissionUnlocked(save, first) : false;
 						const current = selected.region === "math" && selected.chapter === chapter.id;
-						return <MapStop key={`math-${chapter.id}`} chapter={chapter} region="math" unlocked={unlocked || editorOpen} done={mathChapterComplete(chapter, save)} current={current} confirming={current && armed} onClick={() => (editorOpen ? (setPaintMode("select"), setEditorTarget({ kind: "stage", region: "math", index: chapter.id })) : unlocked && chooseStage("math", chapter.id, () => onMath(chapter.id)))} />;
+						return <MapStop key={`math-${chapter.id}`} chapter={chapter} region="math" unlocked={unlocked || editorOpen} done={mathChapterComplete(chapter, save)} current={current} confirming={current && armed} onClick={() => { if (editorOpen) { setPaintMode("select"); setEditorTarget({ kind: "stage", region: "math", index: chapter.id }); } else if (unlocked) chooseStage("math", chapter.id, () => onMath(chapter.id)); }} />;
 					})}
 					</nav>
 				</div>
@@ -671,9 +678,9 @@ export function MapSelectScreen({ save, selection, onHeroChange, onSelectStage, 
 						{paintMode === "select" && !editorTarget && <p className="rounded-lg bg-white/5 px-2 py-2 text-[10px] text-white/50">Sélectionne un élément ou une poignée sur la carte.</p>}
 						{paintMode === "select" && editorTarget && <><p className="rounded-lg bg-white/10 px-2 py-1.5 text-xs font-semibold text-amber-100">{editorTarget.kind === "asset" ? MAP_SPECIAL_ASSETS.find(({ key }) => key === editorTarget.key)?.label ?? landmarkKey : editorTarget.kind === "stage" ? editorTarget.region === "reading" ? chapterDocs.reading[editorTarget.index]?.title ?? `Étape ${editorTarget.index + 1} · lecture` : chapterDocs.math[editorTarget.index]?.title ?? `Étape ${editorTarget.index + 1} · maths` : editorTarget.kind === "splinePoint" ? `${MAP_SPLINE_LABELS[splineElements.find(({ id }) => id === editorTarget.splineId)?.type ?? "river"]} · point ${editorTarget.index + 1}` : "Départ commun"}</p>
 							{selectedMapPosition && <p className="mt-1 px-1 text-[10px] tabular-nums text-white/55">Position · X {selectedMapPosition[0].toFixed(1)} / Z {selectedMapPosition[1].toFixed(1)}</p>}
-							{editorTarget.kind === "stage" && editorTarget.region && <button type="button" onClick={() => openDialogueEditor(editorTarget.region!, editorTarget.index)} className="mt-2 w-full rounded-lg bg-cyan-700 px-2 py-2 text-[11px] font-black text-white hover:bg-cyan-600">Éditer les dialogues</button>}
-							{editorTarget.kind === "splinePoint" && editorTarget.splineId && <div className="mt-2 grid grid-cols-2 gap-1.5"><button type="button" onClick={() => addSplineEndpoint(editorTarget.splineId!, true)} className="rounded-lg bg-cyan-900/80 px-2 py-1.5 text-[10px] font-bold">＋ Début de spline</button><button type="button" onClick={() => addSplineEndpoint(editorTarget.splineId!, false)} className="rounded-lg bg-cyan-900/80 px-2 py-1.5 text-[10px] font-bold">＋ Fin de spline</button><button type="button" disabled={(splineElements.find((element) => element.id === editorTarget.splineId)?.points.length ?? 0) <= 2} onClick={() => removeSplinePoint(editorTarget.splineId!, editorTarget.index)} className="rounded-lg bg-rose-900/80 px-2 py-1.5 text-[10px] font-bold disabled:opacity-40">⌫ Supprimer ce point</button><button type="button" onClick={() => removeSpline(editorTarget.splineId!)} className="rounded-lg bg-rose-950 px-2 py-1.5 text-[10px] font-bold">Retirer ce tracé</button></div>}
-							{editorTarget.kind === "asset" && editorTarget.key && <div className="mt-2 flex items-center gap-1.5"><button type="button" aria-label="Tourner à gauche" onClick={()=>setAssetRotations(v=>({...v,[editorTarget.key!]: (v[editorTarget.key!]??0)-Math.PI/12}))} className="rounded bg-slate-700 px-3 py-1">↶</button><span className="flex-1 text-center text-xs tabular-nums">{((assetRotations[editorTarget.key]??0)*180/Math.PI).toFixed(0)}°</span><button type="button" aria-label="Tourner à droite" onClick={()=>setAssetRotations(v=>({...v,[editorTarget.key!]: (v[editorTarget.key!]??0)+Math.PI/12}))} className="rounded bg-slate-700 px-3 py-1">↷</button><button type="button" aria-label="Retirer cet asset" onClick={()=>{setLandmarks(current=>({...current,[editorTarget.key!]:null}));setEditorTarget(null);}} className="rounded bg-rose-800 px-2 py-1 text-xs">Retirer</button></div>}
+							{stageSelection && stageRegion && <button type="button" onClick={() => openDialogueEditor(stageRegion, stageSelection.index)} className="mt-2 w-full rounded-lg bg-cyan-700 px-2 py-2 text-[11px] font-black text-white hover:bg-cyan-600">Éditer les dialogues</button>}
+							{splineSelection && splineId && <div className="mt-2 grid grid-cols-2 gap-1.5"><button type="button" onClick={() => addSplineEndpoint(splineId, true)} className="rounded-lg bg-cyan-900/80 px-2 py-1.5 text-[10px] font-bold">＋ Début de spline</button><button type="button" onClick={() => addSplineEndpoint(splineId, false)} className="rounded-lg bg-cyan-900/80 px-2 py-1.5 text-[10px] font-bold">＋ Fin de spline</button><button type="button" disabled={(splineElements.find((element) => element.id === splineId)?.points.length ?? 0) <= 2} onClick={() => removeSplinePoint(splineId, splineSelection.index)} className="rounded-lg bg-rose-900/80 px-2 py-1.5 text-[10px] font-bold disabled:opacity-40">⌫ Supprimer ce point</button><button type="button" onClick={() => removeSpline(splineId)} className="rounded-lg bg-rose-950 px-2 py-1.5 text-[10px] font-bold">Retirer ce tracé</button></div>}
+							{assetSelection && assetKey && <div className="mt-2 flex items-center gap-1.5"><button type="button" aria-label="Tourner à gauche" onClick={() => setAssetRotations((v) => ({ ...v, [assetKey]: (v[assetKey] ?? 0) - Math.PI / 12 }))} className="rounded bg-slate-700 px-3 py-1">↶</button><span className="flex-1 text-center text-xs tabular-nums">{((assetRotations[assetKey] ?? 0) * 180 / Math.PI).toFixed(0)}°</span><button type="button" aria-label="Tourner à droite" onClick={() => setAssetRotations((v) => ({ ...v, [assetKey]: (v[assetKey] ?? 0) + Math.PI / 12 }))} className="rounded bg-slate-700 px-3 py-1">↷</button><button type="button" aria-label="Retirer cet asset" onClick={() => { setLandmarks((current) => ({ ...current, [assetKey]: null })); setEditorTarget(null); }} className="rounded bg-rose-800 px-2 py-1 text-xs">Retirer</button></div>}
 						</>}
 					</section>
 					</div>

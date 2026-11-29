@@ -582,7 +582,7 @@ export function ReadComprehensionMission({ mission, onDone }: MissionProps) {
   const rounds = useMemo(() => shuffle(mission.chapter === 15 ? NASAL_COMPREHENSION_ROUNDS : COMPREHENSION_ROUNDS).map((round) => ({
     ...round,
     choices: shuffle(round.choices),
-  })), []);
+  })), [mission.chapter]);
   const [ri, setRi] = useState(0);
   const [bad, setBad] = useState<string[]>([]);
   const [errors, setErrors] = useState(0);
@@ -642,7 +642,7 @@ export function WriteWordMission({ onDone }: MissionProps) {
   const fb = useFeedback();
   const r = rounds[ri];
   const expected = r.word.split("").filter((_, i) => i !== r.silent);
-  const choices = useMemo(() => shuffle([...new Set([...r.word.split("").filter((_, i) => i !== r.silent), ..."aeilnorst"])]), [ri]);
+  const choices = useMemo(() => shuffle([...new Set([...r.word.split("").filter((_, i) => i !== r.silent), ..."aeilnorst"])]), [r.word.split, r.silent]);
   const choose = async (letter: string) => {
     const next = [...typed, letter];
     if (letter !== expected[typed.length]) {
@@ -662,8 +662,9 @@ export function WriteWordMission({ onDone }: MissionProps) {
     <div className="text-8xl">{r.emoji}</div>
     <div className="flex justify-center gap-2 font-read text-5xl font-bold">{r.word.split("").map((letter, i) => {
       const j = i < r.silent ? i : i - (r.silent >= 0 ? 1 : 0);
-      return <span key={i} className={`card-kawaii rounded-xl px-3 py-2 ${i === r.silent ? "opacity-60" : ""}`}>{i === r.silent ? letter : typed[j] ?? "_"}</span>;
+      return <span key={r.word.slice(0, i + 1)} className={`card-kawaii rounded-xl px-3 py-2 ${i === r.silent ? "opacity-60" : ""}`}>{i === r.silent ? letter : typed[j] ?? "_"}</span>;
     })}</div>
-    <div className="flex flex-wrap justify-center gap-3">{choices.map((letter, i) => <button key={`${letter}-${i}`} type="button" onClick={() => choose(letter)} className="btn-pop card-kawaii rounded-2xl px-5 py-3 font-read text-4xl font-bold">{letter}</button>)}</div>
+    <div className="flex flex-wrap justify-center gap-3">{choices.map((letter) => <button key={letter} type="button" onClick={() => choose(letter)} className="btn-pop card-kawaii rounded-2xl px-5 py-3 font-read text-4xl font-bold">{letter}</button>)}</div>
   </MissionFrame>;
 }
+
