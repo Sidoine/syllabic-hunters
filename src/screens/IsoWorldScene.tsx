@@ -1963,7 +1963,8 @@ function makeGrassBillboardTexture() {
   const canvas = document.createElement("canvas");
   canvas.width = 64;
   canvas.height = 64;
-  const context = canvas.getContext("2d")!;
+  const context = canvas.getContext("2d");
+  if (!context) return new THREE.CanvasTexture(canvas);
   const blades = [
     "#447a37",
     "#5b943c",
