@@ -561,3 +561,109 @@ export function ListenWordMission({ mission, onDone }: MissionProps) {
     </MissionFrame>
   );
 }
+
+// ======================= Compréhension de phrases =======================
+const COMPREHENSION_ROUNDS = [
+  { sentence: "Je suis un animal à quatre pattes qui miaule.", question: "Quel animal suis-je ?", answer: "Chat", choices: ["Chat", "Chien", "Lapin"] },
+  { sentence: "Léa met son manteau et ouvre son parapluie avant de sortir.", question: "Quel temps fait-il dehors ?", answer: "Il pleut", choices: ["Il pleut", "Il neige", "Il fait chaud"] },
+  { sentence: "Pour le goûter, Sami coupe une pomme en deux et en partage un morceau.", question: "Quel fruit Sami partage-t-il ?", answer: "Une pomme", choices: ["Une pomme", "Une poire", "Une banane"] },
+  { sentence: "Le soleil se couche. Inès ferme son livre et se glisse dans son lit.", question: "Que va faire Inès ?", answer: "Dormir", choices: ["Dormir", "Nager", "Cuisiner"] },
+  { sentence: "Au jardin, Noé arrose les fleurs avec un grand arrosoir.", question: "Que fait Noé ?", answer: "Il arrose les fleurs", choices: ["Il arrose les fleurs", "Il cueille des pommes", "Il lave le vélo"] },
+  { sentence: "Le petit bateau flotte sur l'eau et avance grâce à ses voiles.", question: "Qu'est-ce qui fait avancer le bateau ?", answer: "Ses voiles", choices: ["Ses voiles", "Ses roues", "Ses pattes"] },
+];
+
+const NASAL_COMPREHENSION_ROUNDS = [
+  { sentence: "Le lapin blanc bondit dans le jardin.", question: "Quel animal bondit ?", answer: "Le lapin", choices: ["Le lapin", "Le chat", "Le mouton"] },
+  { sentence: "Maman pose un ruban sur le banc.", question: "Où est le ruban ?", answer: "Sur le banc", choices: ["Sur le banc", "Dans le bain", "Sur le ballon"] },
+  { sentence: "Le ballon rond tombe près du pont.", question: "Qu'est-ce qui tombe ?", answer: "Le ballon", choices: ["Le ballon", "Le lapin", "Le manteau"] },
+];
+
+export function ReadComprehensionMission({ mission, onDone }: MissionProps) {
+  const rounds = useMemo(() => shuffle(mission.chapter === 15 ? NASAL_COMPREHENSION_ROUNDS : COMPREHENSION_ROUNDS).map((round) => ({
+    ...round,
+    choices: shuffle(round.choices),
+  })), []);
+  const [ri, setRi] = useState(0);
+  const [bad, setBad] = useState<string[]>([]);
+  const [errors, setErrors] = useState(0);
+  const fb = useFeedback();
+  const r = rounds[ri];
+
+  const choose = async (answer: string) => {
+    if (bad.includes(answer)) return;
+    if (answer === r.answer) {
+      await fb.good();
+      if (ri + 1 >= rounds.length) onDone(errors, rounds.length);
+      else { setRi(ri + 1); setBad([]); }
+    } else {
+      setErrors((count) => count + 1);
+      setBad((answers) => [...answers, answer]);
+      await fb.bad();
+    }
+  };
+
+  return (
+    <MissionFrame
+      instruction="Lis la phrase, écoute la question et choisis la bonne réponse."
+      dialogue={dialogue("mochi", ["Lis bien la phrase.", r.question])}
+      round={ri}
+      total={rounds.length}
+    >
+      <FeedbackLayer fb={fb} />
+      <div key={ri} className="anim-pop card-kawaii max-w-3xl rounded-[2rem] px-7 py-6 text-center font-read text-3xl font-bold leading-relaxed text-purple-950 sm:text-4xl">
+        {r.sentence}
+      </div>
+      <p className="max-w-3xl text-center text-2xl font-bold text-yellow-100 sm:text-3xl">{r.question}</p>
+      <div className="flex flex-wrap justify-center gap-3">
+        {r.choices.map((answer) => (
+          <button key={answer} type="button" onClick={() => choose(answer)} className={`btn-pop card-kawaii rounded-3xl px-6 py-4 font-read text-2xl font-bold text-purple-950 sm:text-3xl ${bad.includes(answer) ? "opacity-35 grayscale anim-shake" : ""}`}>
+            {answer}
+          </button>
+        ))}
+      </div>
+    </MissionFrame>
+  );
+}
+
+// ======================= Écriture lettre par lettre =======================
+const WRITE_WORD_ROUNDS = [
+  { word: "chat", emoji: "🐱", silent: 3 },
+  { word: "lapin", emoji: "🐰", silent: -1 },
+  { word: "ballon", emoji: "🎈", silent: -1 },
+  { word: "mouton", emoji: "🐑", silent: -1 },
+  { word: "ananas", emoji: "🍍", silent: -1 },
+];
+
+export function WriteWordMission({ onDone }: MissionProps) {
+  const rounds = useMemo(() => shuffle(WRITE_WORD_ROUNDS), []);
+  const [ri, setRi] = useState(0);
+  const [typed, setTyped] = useState<string[]>([]);
+  const [errors, setErrors] = useState(0);
+  const fb = useFeedback();
+  const r = rounds[ri];
+  const expected = r.word.split("").filter((_, i) => i !== r.silent);
+  const choices = useMemo(() => shuffle([...new Set([...r.word.split("").filter((_, i) => i !== r.silent), ..."aeilnorst"])]), [ri]);
+  const choose = async (letter: string) => {
+    const next = [...typed, letter];
+    if (letter !== expected[typed.length]) {
+      setErrors((n) => n + 1);
+      await fb.bad();
+      return;
+    }
+    setTyped(next);
+    if (next.length === expected.length) {
+      await fb.good();
+      if (ri + 1 === rounds.length) onDone(errors, rounds.length);
+      else { setRi(ri + 1); setTyped([]); }
+    }
+  };
+  return <MissionFrame instruction="Écris le mot en touchant les lettres dans le bon ordre." dialogue={dialogue("mochi", ["Écris le mot lettre par lettre.", r.word])} round={ri} total={rounds.length}>
+    <FeedbackLayer fb={fb} />
+    <div className="text-8xl">{r.emoji}</div>
+    <div className="flex justify-center gap-2 font-read text-5xl font-bold">{r.word.split("").map((letter, i) => {
+      const j = i < r.silent ? i : i - (r.silent >= 0 ? 1 : 0);
+      return <span key={i} className={`card-kawaii rounded-xl px-3 py-2 ${i === r.silent ? "opacity-60" : ""}`}>{i === r.silent ? letter : typed[j] ?? "_"}</span>;
+    })}</div>
+    <div className="flex flex-wrap justify-center gap-3">{choices.map((letter, i) => <button key={`${letter}-${i}`} type="button" onClick={() => choose(letter)} className="btn-pop card-kawaii rounded-2xl px-5 py-3 font-read text-4xl font-bold">{letter}</button>)}</div>
+  </MissionFrame>;
+}

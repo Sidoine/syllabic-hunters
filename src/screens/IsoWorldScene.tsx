@@ -1951,6 +1951,7 @@ function makeTerrain(
   );
   const readingPath = roads[0];
   const mathPath = roads[1];
+  scene.userData.routePaths = roads;
   const routeMeshes = [readingPath, mathPath].map((points) =>
     makePathRibbon(scene, points, 0.9, roadSurface, 0.09, 2.0),
   );
@@ -3017,6 +3018,115 @@ export function IsoWorldScene({
     );
 
     const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 220);
+    const butterflyLayer = new THREE.Group();
+    scene.add(butterflyLayer);
+    const butterflyAtlas = new THREE.TextureLoader().load(
+      "/textures/butterfly-wings.png",
+    );
+    butterflyAtlas.colorSpace = THREE.SRGBColorSpace;
+    const butterflyWingTextures = [0, 0.5].map((offset) => {
+      const texture = butterflyAtlas.clone();
+      texture.offset.set(offset, 0);
+      texture.repeat.set(0.5, 1);
+      texture.needsUpdate = true;
+      return texture;
+    });
+    const butterflyWingMaterials = butterflyWingTextures.map(
+      (map) =>
+        new THREE.MeshBasicMaterial({
+          map,
+          transparent: true,
+          side: THREE.DoubleSide,
+          toneMapped: false,
+        }),
+    );
+    const butterflyBodyMaterial = new THREE.MeshBasicMaterial({
+      color: "#522b28",
+      toneMapped: false,
+    });
+    const butterflyRoutes = (
+      scene.userData.routePaths as THREE.Vector3[][]
+    ).map((points) => {
+      const cumulativeLengths = [0];
+      for (let index = 1; index < points.length; index++)
+        cumulativeLengths.push(
+          cumulativeLengths[index - 1] +
+            points[index - 1].distanceTo(points[index]),
+        );
+      return {
+        points,
+        cumulativeLengths,
+        length: cumulativeLengths[cumulativeLengths.length - 1],
+      };
+    }).filter((route) => route.length > 0);
+    const butterflies = Array.from({ length: 4 }, () => {
+      const root = new THREE.Group();
+      root.scale.setScalar(0.48);
+      root.renderOrder = 20;
+      const wings = [-1, 1].map((side) => {
+        const hinge = new THREE.Group();
+        const wingGeometry = new THREE.PlaneGeometry(0.42, 0.42);
+        wingGeometry.translate(side * 0.19, 0, 0);
+        const wing = new THREE.Mesh(
+          wingGeometry,
+          butterflyWingMaterials[side < 0 ? 0 : 1],
+        );
+        wing.renderOrder = 20;
+        hinge.add(wing);
+        root.add(hinge);
+        return hinge;
+      });
+      const body = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.018, 0.024, 0.18, 7),
+        butterflyBodyMaterial,
+      );
+      body.position.z = 0.025;
+      body.renderOrder = 21;
+      root.add(body);
+      const head = new THREE.Mesh(
+        new THREE.SphereGeometry(0.028, 8, 6),
+        butterflyBodyMaterial,
+      );
+      head.position.y = 0.11;
+      head.position.z = 0.03;
+      head.renderOrder = 21;
+      root.add(head);
+      for (const side of [-1, 1]) {
+        const antennaCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0, 0.14, 0.03),
+          new THREE.Vector3(side * 0.025, 0.18, 0.03),
+          new THREE.Vector3(side * 0.06, 0.2, 0.03),
+        ]);
+        const antenna = new THREE.Mesh(
+          new THREE.TubeGeometry(antennaCurve, 6, 0.005, 4, false),
+          butterflyBodyMaterial,
+        );
+        antenna.renderOrder = 21;
+        root.add(antenna);
+      }
+      butterflyLayer.add(root);
+      const route = butterflyRoutes[
+        Math.floor(Math.random() * butterflyRoutes.length)
+      ];
+      return {
+        root,
+        wings,
+        phase: Math.random() * Math.PI * 2,
+        route,
+        routeStart: Math.random() * route.length,
+        routeInitialized: false,
+        routeStartedAt: 0,
+        screenSpringOffset: new THREE.Vector3(),
+        screenSpringVelocity: new THREE.Vector3(),
+        previousPosition: new THREE.Vector3(),
+        hasPreviousPosition: false,
+        flightHeading: new THREE.Quaternion(),
+        routeWanderRadius: 10 + Math.random() * 5,
+        routeSpeed: 0.35 + Math.random() * 0.35,
+        spiralRadius: 1 + Math.random() * 0.9,
+        spiralSpeed: 0.7 + Math.random() * 0.65,
+      };
+    });
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
       alpha: false,
@@ -4260,6 +4370,207 @@ export function IsoWorldScene({
       if (disposed) return;
       if (time - lastGrassFrame >= 1000 / 30) {
         lastGrassFrame = time;
+        const seconds = time / 1000;
+        camera.updateMatrixWorld(true);
+        const cameraRight = new THREE.Vector3(1, 0, 0).applyQuaternion(
+          camera.quaternion,
+        );
+        const cameraUp = new THREE.Vector3(0, 1, 0).applyQuaternion(
+          camera.quaternion,
+        );
+        const cameraForward = camera.getWorldDirection(new THREE.Vector3());
+        const reliefProfile = scene.userData
+          .terrainReliefProfile as readonly TerrainReliefMound[];
+        butterflies.forEach((butterfly) => {
+          const {
+            root,
+            wings,
+            phase,
+            routeSpeed,
+            spiralRadius,
+            spiralSpeed,
+            routeWanderRadius,
+          } = butterfly;
+          if (!butterfly.routeInitialized) {
+            const spawnAnchor = heroAnchor.visible
+              ? heroAnchor.position
+              : cameraLookAt;
+            const candidates: {
+              route: (typeof butterflyRoutes)[number];
+              distance: number;
+              distanceToView: number;
+            }[] = [];
+            for (const candidateRoute of butterflyRoutes) {
+              for (let index = 1; index < candidateRoute.points.length; index++) {
+                const start = candidateRoute.points[index - 1];
+                const end = candidateRoute.points[index];
+                const dx = end.x - start.x;
+                const dz = end.z - start.z;
+                const segmentLengthSquared = dx * dx + dz * dz;
+                const progress = segmentLengthSquared > 0
+                  ? THREE.MathUtils.clamp(
+                      ((spawnAnchor.x - start.x) * dx +
+                        (spawnAnchor.z - start.z) * dz) /
+                        segmentLengthSquared,
+                      0,
+                      1,
+                    )
+                  : 0;
+                const x = start.x + dx * progress;
+                const z = start.z + dz * progress;
+                const distanceToView = Math.hypot(
+                  x - spawnAnchor.x,
+                  z - spawnAnchor.z,
+                );
+                candidates.push({
+                  route: candidateRoute,
+                  distance:
+                    candidateRoute.cumulativeLengths[index - 1] +
+                    Math.sqrt(segmentLengthSquared) * progress,
+                  distanceToView,
+                });
+              }
+            }
+            const nearestDistance = Math.min(
+              ...candidates.map((candidate) => candidate.distanceToView),
+            );
+            const nearbyCandidates = candidates.filter(
+              (candidate) => candidate.distanceToView <= nearestDistance + 2.5,
+            );
+            const candidate = nearbyCandidates[
+              Math.floor(Math.random() * nearbyCandidates.length)
+            ];
+            if (candidate) {
+              butterfly.route = candidate.route;
+              butterfly.routeStart = THREE.MathUtils.clamp(
+                candidate.distance + (Math.random() - 0.5) * 4,
+                0,
+                candidate.route.length,
+              );
+            }
+            butterfly.routeStartedAt = seconds;
+            butterfly.routeInitialized = true;
+          }
+          const route = butterfly.route;
+          const routeStart = butterfly.routeStart;
+          const routeElapsed = seconds - butterfly.routeStartedAt;
+          const routeMin = Math.max(0, routeStart - routeWanderRadius);
+          const routeMax = Math.min(route.length, routeStart + routeWanderRadius);
+          const routeSpan = Math.max(0.01, routeMax - routeMin);
+          const routePhase = routeStart - routeMin + routeElapsed * routeSpeed;
+          const routeCycle = routeSpan * 2;
+          const routePosition = routePhase % routeCycle;
+          const routeDistance =
+            routeMin +
+            (routePosition <= routeSpan
+              ? routePosition
+              : routeCycle - routePosition);
+          let segment = 1;
+          while (
+            segment < route.cumulativeLengths.length - 1 &&
+            route.cumulativeLengths[segment] < routeDistance
+          )
+            segment++;
+          const start = route.points[segment - 1];
+          const end = route.points[segment];
+          const segmentLength =
+            route.cumulativeLengths[segment] -
+            route.cumulativeLengths[segment - 1];
+          const segmentProgress =
+            segmentLength > 0
+              ? (routeDistance - route.cumulativeLengths[segment - 1]) /
+                segmentLength
+              : 0;
+          const spiralAngle =
+            seconds * spiralSpeed +
+            phase +
+            Math.sin(seconds * 0.53 + phase) * 0.85 +
+            Math.sin(seconds * 0.19 + phase * 1.7) * 0.6;
+          const spiralRadiusNow =
+            spiralRadius *
+            (0.48 +
+              0.24 * Math.sin(seconds * 0.71 + phase) +
+              0.18 * Math.sin(seconds * 0.31 + phase * 2.1) +
+              0.1 * Math.sin(seconds * 1.07 + phase * 0.6));
+          const x =
+            THREE.MathUtils.lerp(start.x, end.x, segmentProgress) +
+            Math.cos(spiralAngle) * spiralRadiusNow +
+            Math.cos(spiralAngle * 1.83 + phase) * spiralRadiusNow * 0.28;
+          const z =
+            THREE.MathUtils.lerp(start.z, end.z, segmentProgress) +
+            Math.sin(spiralAngle * 1.13 + phase * 0.37) * spiralRadiusNow +
+            Math.sin(spiralAngle * 2.17 + phase) * spiralRadiusNow * 0.24;
+          const bob =
+            Math.sin(seconds * 3.1 + phase) * 0.16 +
+            Math.sin(seconds * 5.3 + phase * 1.7) * 0.06;
+          root.position.set(
+            x,
+            terrainHeight(x, z, reliefProfile) + 1.6 + bob,
+            z,
+          );
+          const basePosition = root.position.clone();
+          const projected = basePosition.clone().project(camera);
+          const anchorPosition = heroAnchor.visible
+            ? heroAnchor.position
+            : cameraLookAt;
+          const anchorProjection = anchorPosition.clone().project(camera);
+          const relativeX = projected.x - anchorProjection.x;
+          const relativeY = projected.y - anchorProjection.y;
+          const tetherRadius = Math.hypot(relativeX / 0.52, relativeY / 0.46);
+          const tetherScale = tetherRadius > 1 ? 1 / tetherRadius : 1;
+          const targetScreenX = anchorProjection.x + relativeX * tetherScale;
+          const targetScreenY = anchorProjection.y + relativeY * tetherScale;
+          const viewDepth = cameraForward.dot(basePosition.clone().sub(camera.position));
+          const safeDepth = Math.max(3, viewDepth);
+          const halfViewHeight =
+            safeDepth * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+          const desiredOffset = new THREE.Vector3()
+            .addScaledVector(
+              cameraRight,
+              (targetScreenX - projected.x) *
+                halfViewHeight * camera.aspect,
+            )
+            .addScaledVector(
+              cameraUp,
+              (targetScreenY - projected.y) * halfViewHeight,
+            );
+          if (viewDepth < 3)
+            desiredOffset.addScaledVector(cameraForward, 3 - viewDepth);
+          const springDelta = 1 / 30;
+          butterfly.screenSpringVelocity.addScaledVector(
+            desiredOffset.sub(butterfly.screenSpringOffset).multiplyScalar(4.5),
+            springDelta,
+          );
+          butterfly.screenSpringVelocity.multiplyScalar(
+            Math.exp(-2.8 * springDelta),
+          );
+          butterfly.screenSpringOffset.addScaledVector(
+            butterfly.screenSpringVelocity,
+            springDelta,
+          );
+          root.position.add(butterfly.screenSpringOffset);
+          root.quaternion.copy(camera.quaternion);
+          if (butterfly.hasPreviousPosition) {
+            const flightDelta = root.position
+              .clone()
+              .sub(butterfly.previousPosition);
+            const screenFlightX = flightDelta.dot(cameraRight);
+            const screenFlightY = flightDelta.dot(cameraUp);
+            if (Math.hypot(screenFlightX, screenFlightY) > 0.001) {
+              butterfly.flightHeading.setFromAxisAngle(
+                new THREE.Vector3(0, 0, 1),
+                Math.atan2(-screenFlightX, screenFlightY),
+              );
+              root.quaternion.multiply(butterfly.flightHeading);
+            }
+          } else {
+            butterfly.hasPreviousPosition = true;
+          }
+          butterfly.previousPosition.copy(root.position);
+          const flap = Math.sin(seconds * 13 + phase) * 0.95;
+          wings[0].rotation.y = flap;
+          wings[1].rotation.y = -flap;
+        });
         updateReadingGrass(time, camera);
         renderer.render(scene, camera);
       }
@@ -4339,6 +4650,10 @@ export function IsoWorldScene({
       forestGround.dispose();
       mountainGround.dispose();
       mapFogState.texture.dispose();
+      butterflyWingTextures.forEach((texture) => texture.dispose());
+      butterflyAtlas.dispose();
+      butterflyWingMaterials.forEach((material) => material.dispose());
+      butterflyBodyMaterial.dispose();
       renderer.dispose();
       host.removeChild(renderer.domElement);
     };

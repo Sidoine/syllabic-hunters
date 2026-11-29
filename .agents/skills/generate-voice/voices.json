@@ -4636,6 +4636,105 @@
     "prompt_hash": "91813fed4c67"
   },
   {
+    "speaker": "mochi",
+    "lookup_text": "quel animal suis-je ?",
+    "source": "recorded-line",
+    "name": "mission-comprehension-question-animal",
+    "text": "quel animal suis-je ?",
+    "clone_profile": "mochi",
+    "seed": 27,
+    "file": "mission-comprehension-question-animal-930daec512de.wav",
+    "prompt_hash": "930daec512de"
+  },
+  {
+    "speaker": "mochi",
+    "lookup_text": "qu'est-ce qui fait avancer le bateau ?",
+    "source": "recorded-line",
+    "name": "mission-comprehension-question-boat",
+    "text": "qu'est-ce qui fait avancer le bateau ?",
+    "clone_profile": "mochi",
+    "seed": 27,
+    "file": "mission-comprehension-question-boat-66267c44c07b.wav",
+    "prompt_hash": "66267c44c07b"
+  },
+  {
+    "speaker": "mochi",
+    "lookup_text": "quel fruit sami partage-t-il ?",
+    "source": "recorded-line",
+    "name": "mission-comprehension-question-fruit",
+    "text": "quel fruit sami partage-t-il ?",
+    "clone_profile": "mochi",
+    "seed": 27,
+    "file": "mission-comprehension-question-fruit-9cec44a5f45d.wav",
+    "prompt_hash": "9cec44a5f45d"
+  },
+  {
+    "speaker": "mochi",
+    "lookup_text": "que va faire inès ?",
+    "source": "recorded-line",
+    "name": "mission-comprehension-question-ines",
+    "text": "que va faire inès ?",
+    "clone_profile": "mochi",
+    "seed": 27,
+    "file": "mission-comprehension-question-ines-9ce1f852a332.wav",
+    "prompt_hash": "9ce1f852a332"
+  },
+  {
+    "speaker": "mochi",
+    "lookup_text": "quel animal bondit ?",
+    "source": "recorded-line",
+    "name": "mission-comprehension-question-nasal-animal",
+    "text": "quel animal bondit ?",
+    "clone_profile": "mochi",
+    "seed": 27,
+    "file": "mission-comprehension-question-nasal-animal-ce35c99cb461.wav",
+    "prompt_hash": "ce35c99cb461"
+  },
+  {
+    "speaker": "mochi",
+    "lookup_text": "qu'est-ce qui tombe ?",
+    "source": "recorded-line",
+    "name": "mission-comprehension-question-nasal-ballon",
+    "text": "qu'est-ce qui tombe ?",
+    "clone_profile": "mochi",
+    "seed": 27,
+    "file": "mission-comprehension-question-nasal-ballon-dfb09f22b787.wav",
+    "prompt_hash": "dfb09f22b787"
+  },
+  {
+    "speaker": "mochi",
+    "lookup_text": "où est le ruban ?",
+    "source": "recorded-line",
+    "name": "mission-comprehension-question-nasal-ruban",
+    "text": "où est le ruban ?",
+    "clone_profile": "mochi",
+    "seed": 27,
+    "file": "mission-comprehension-question-nasal-ruban-02d2558b9f39.wav",
+    "prompt_hash": "02d2558b9f39"
+  },
+  {
+    "speaker": "mochi",
+    "lookup_text": "que fait noé ?",
+    "source": "recorded-line",
+    "name": "mission-comprehension-question-noe",
+    "text": "que fait noé ?",
+    "clone_profile": "mochi",
+    "seed": 27,
+    "file": "mission-comprehension-question-noe-143a75ea6420.wav",
+    "prompt_hash": "143a75ea6420"
+  },
+  {
+    "speaker": "mochi",
+    "lookup_text": "quel temps fait-il dehors ?",
+    "source": "recorded-line",
+    "name": "mission-comprehension-question-weather",
+    "text": "quel temps fait-il dehors ?",
+    "clone_profile": "mochi",
+    "seed": 27,
+    "file": "mission-comprehension-question-weather-3039d2f3176e.wav",
+    "prompt_hash": "3039d2f3176e"
+  },
+  {
     "name": "mission-find-one-heard-sound",
     "text": "trouve une image où on entend le son :",
     "speaker": "mochi",
@@ -4767,6 +4866,17 @@
     "prompt_hash": "8022bb12a9a6"
   },
   {
+    "speaker": "mochi",
+    "lookup_text": "lis bien la phrase.",
+    "source": "recorded-line",
+    "name": "mission-read-comprehension",
+    "text": "lis bien la phrase.",
+    "clone_profile": "mochi",
+    "seed": 27,
+    "file": "mission-read-comprehension-a30be5880b85.wav",
+    "prompt_hash": "a30be5880b85"
+  },
+  {
     "name": "mission-read-word",
     "text": "lis le mot secret toute seule, syllabe par syllabe. puis touche la bonne image.",
     "tone": "calm",
@@ -4791,6 +4901,17 @@
     "clone_profile": "mochi",
     "file": "mission-see-sound-c6696fe14c85.wav",
     "prompt_hash": "c6696fe14c85"
+  },
+  {
+    "speaker": "mochi",
+    "lookup_text": "écris le mot lettre par lettre.",
+    "source": "recorded-line",
+    "name": "mission-write-word",
+    "text": "écris le mot lettre par lettre.",
+    "clone_profile": "mochi",
+    "seed": 27,
+    "file": "mission-write-word-3a1c4ddd115c.wav",
+    "prompt_hash": "3a1c4ddd115c"
   },
   {
     "name": "playful-rate",

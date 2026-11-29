@@ -16,6 +16,8 @@ import {
   ListenWordMission,
   MissingMission,
   ReadWordMission,
+  ReadComprehensionMission,
+  WriteWordMission,
 } from "../components/missions/WordMissions";
 import { BigButton, IMAGES, MISSION_ICONS, Stars, UI_ICONS, useGame } from "../components/ui";
 import type { Mission } from "../data/reading";
@@ -41,6 +43,8 @@ const COMPONENTS: Record<
   build: BuildMission,
   "read-word": ReadWordMission,
   "listen-word": ListenWordMission,
+  "read-comprehension": ReadComprehensionMission,
+  "write-word": WriteWordMission,
   memory: MemoryMission,
   battle: BattleMission,
 };

@@ -61,6 +61,8 @@ export const MISSION_ICONS: Record<MissionType, string> = {
 	build: buildIcon,
 	"read-word": readWordIcon,
 	"listen-word": listenWordIcon,
+	"read-comprehension": readWordIcon,
+	"write-word": readWordIcon,
 	memory: memoryIcon,
 	battle: battleIcon,
 };

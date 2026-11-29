@@ -12,6 +12,8 @@ export type MissionType =
 	| "build"
 	| "read-word"
 	| "listen-word"
+	| "read-comprehension"
+	| "write-word"
 	| "memory"
 	| "battle";
 
@@ -70,6 +72,14 @@ export const MISSION_INFO: Record<
 		title: "Le mot mystère",
 		help: "Écoute le mot et trouve comment il s'écrit.",
 	},
+	"read-comprehension": {
+		title: "Les phrases mystères",
+		help: "Lis la phrase, écoute la question et choisis la bonne réponse.",
+	},
+	"write-word": {
+		title: "La fabrique à lettres",
+		help: "Écris le mot en choisissant ses lettres dans le bon ordre.",
+	},
 	memory: {
 		title: "Cartes jumelles",
 		help: "Retrouve les paires : une syllabe et une image qui commence par ce son.",
@@ -122,6 +132,11 @@ function buildMissions(): Mission[] {
 	const finalCh = CHAPTERS.length - 1;
 	for (let ch = 1; ch < finalCh; ch++) {
 		const chapter = CHAPTERS[ch];
+		if (chapter.letters.length && chapter.letters.every((l) => ["an", "in", "on"].includes(l))) {
+			add(ch, "read-comprehension", chapter.letters, [], chapter.letters);
+			add(ch, "write-word", chapter.letters, [], chapter.letters);
+			continue;
+		}
 		const targets = chapter.letters.flatMap((l) => syllablesOf(l));
 		const review = learned.filter((s) => !ALL_VOWELS.includes(s));
 		const k = chapter.letters;
@@ -146,6 +161,8 @@ function buildMissions(): Mission[] {
 	add(finalCh, "listen-word", all, all, allK);
 	add(finalCh, "missing", all, all, allK);
 	add(finalCh, "read-word", all, all, allK);
+	add(finalCh, "read-comprehension", all, all, allK);
+	add(finalCh, "write-word", all, all, allK);
 	add(finalCh, "build", all, all, allK);
 	add(finalCh, "memory", all, all, allK);
 	add(finalCh, "battle", all, all, allK, {

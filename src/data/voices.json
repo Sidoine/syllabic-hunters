@@ -679,6 +679,13 @@
     "available": true
   },
   {
+    "phrase": "écris le mot lettre par lettre.",
+    "character": "mochi",
+    "file": "mission-write-word-3a1c4ddd115c.wav",
+    "prompt_hash": "3a1c4ddd115c",
+    "available": false
+  },
+  {
     "phrase": "écureuil",
     "character": "mochi",
     "file": "image-ecureuil-41dbd626332a.wav",
@@ -1176,6 +1183,13 @@
     "available": true
   },
   {
+    "phrase": "lis bien la phrase.",
+    "character": "mochi",
+    "file": "mission-read-comprehension-a30be5880b85.wav",
+    "prompt_hash": "a30be5880b85",
+    "available": true
+  },
+  {
     "phrase": "lis le mot secret toute seule, syllabe par syllabe. puis touche la bonne image.",
     "character": "mochi",
     "file": "mission-read-word-35dc37c0949f.wav",
@@ -1603,6 +1617,13 @@
     "available": true
   },
   {
+    "phrase": "où est le ruban ?",
+    "character": "mochi",
+    "file": "mission-comprehension-question-nasal-ruban-02d2558b9f39.wav",
+    "prompt_hash": "02d2558b9f39",
+    "available": false
+  },
+  {
     "phrase": "oui, c'est ça !",
     "character": "mochi",
     "file": "cheer-oui-cest-ca-849b4d16dbd6.wav",
@@ -1862,6 +1883,20 @@
     "available": true
   },
   {
+    "phrase": "qu'est-ce qui fait avancer le bateau ?",
+    "character": "mochi",
+    "file": "mission-comprehension-question-boat-66267c44c07b.wav",
+    "prompt_hash": "66267c44c07b",
+    "available": true
+  },
+  {
+    "phrase": "qu'est-ce qui tombe ?",
+    "character": "mochi",
+    "file": "mission-comprehension-question-nasal-ballon-dfb09f22b787.wav",
+    "prompt_hash": "dfb09f22b787",
+    "available": false
+  },
+  {
     "phrase": "quatorze",
     "character": "yuki",
     "file": "math-number-14-quatorze-a3e6f28a93ce.wav",
@@ -1876,10 +1911,52 @@
     "available": true
   },
   {
+    "phrase": "que fait noé ?",
+    "character": "mochi",
+    "file": "mission-comprehension-question-noe-143a75ea6420.wav",
+    "prompt_hash": "143a75ea6420",
+    "available": true
+  },
+  {
+    "phrase": "que va faire inès ?",
+    "character": "mochi",
+    "file": "mission-comprehension-question-ines-9ce1f852a332.wav",
+    "prompt_hash": "9ce1f852a332",
+    "available": true
+  },
+  {
+    "phrase": "quel animal bondit ?",
+    "character": "mochi",
+    "file": "mission-comprehension-question-nasal-animal-ce35c99cb461.wav",
+    "prompt_hash": "ce35c99cb461",
+    "available": false
+  },
+  {
+    "phrase": "quel animal suis-je ?",
+    "character": "mochi",
+    "file": "mission-comprehension-question-animal-930daec512de.wav",
+    "prompt_hash": "930daec512de",
+    "available": true
+  },
+  {
+    "phrase": "quel fruit sami partage-t-il ?",
+    "character": "mochi",
+    "file": "mission-comprehension-question-fruit-9cec44a5f45d.wav",
+    "prompt_hash": "9cec44a5f45d",
+    "available": true
+  },
+  {
     "phrase": "quel nombre manque ?",
     "character": "yuki",
     "file": "math-prompt-missing-f4e38aca4408.wav",
     "prompt_hash": "f4e38aca4408",
+    "available": true
+  },
+  {
+    "phrase": "quel temps fait-il dehors ?",
+    "character": "mochi",
+    "file": "mission-comprehension-question-weather-3039d2f3176e.wav",
+    "prompt_hash": "3039d2f3176e",
     "available": true
   },
   {

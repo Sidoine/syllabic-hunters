@@ -19,11 +19,20 @@ export const SPEECH_FALLBACK_EVENT = "game:speech-fallback";
 export type SpeechFallbackNotice = { text: string; reason: string; file?: string };
 
 const voices = sourceVoices as VoiceSource[];
-const chapterLines = [
-	...(readingChapters as Array<{ intro?: Array<{ who: string; text: string; audio_files?: Record<string, string> }>; outro?: Array<{ who: string; text: string; audio_files?: Record<string, string> }> }>).flatMap((chapter) => [...(chapter.intro ?? []), ...(chapter.outro ?? [])]),
-	...(mathChapters as Array<{ intro?: Array<{ who: string; text: string; audio_files?: Record<string, string> }>; outro?: Array<{ who: string; text: string; audio_files?: Record<string, string> }> }>).flatMap((chapter) => [...(chapter.intro ?? []), ...(chapter.outro ?? [])]),
-];
-const chapterVoices: VoiceSource[] = chapterLines.flatMap((line) => Object.entries(line.audio_files ?? {}).map(([character, file]) => ({
+type ChapterLine = { who: string; text: string; audio_files: Record<string, string> };
+type ChapterData = { intro?: ChapterLine[]; outro?: ChapterLine[] };
+function readChapterLines(data: unknown): ChapterLine[] {
+	if (!Array.isArray(data)) throw new Error("Le catalogue de chapitres doit être un tableau.");
+	const lines = (data as ChapterData[]).flatMap((chapter) => [...(chapter.intro ?? []), ...(chapter.outro ?? [])]);
+	for (const line of lines) {
+		if (!line.audio_files || Object.keys(line.audio_files).length === 0 || Object.values(line.audio_files).some((file) => typeof file !== "string" || !file.trim())) {
+			throw new Error(`Voix manquante pour la réplique « ${line.text} » (${line.who}).`);
+		}
+	}
+	return lines;
+}
+const chapterLines = [readChapterLines(readingChapters), readChapterLines(mathChapters)].flat();
+const chapterVoices: VoiceSource[] = chapterLines.flatMap((line) => Object.entries(line.audio_files).map(([character, file]) => ({
 	phrase: line.text.replace(/\[([^\]|]+)\|([^\]]+)\]/g, (_match, male: string, female: string) => character === "hero_male" ? male : female),
 	character,
 	file,
@@ -89,7 +98,7 @@ function sourceFor(text: string, opts: SpeechOptions) {
 	const entries = generatedByText.get(normalizeLine(opts.recordedText ?? text));
 	if (!entries?.length) return undefined;
 	const preferredCharacter = opts.character ?? (opts.masculine ?? masculineVoice ? "hero_male" : undefined);
-	const preferred = preferredCharacter && entries.find((voice) => voice.character === preferredCharacter);
+	const preferred = preferredCharacter === undefined ? undefined : entries.find((voice) => voice.character === preferredCharacter);
 	const heroVariant = entries.find((voice) => voice.character === ((opts.masculine ?? masculineVoice) ? "hero_male" : "hero_female"));
 	return assetUrl(`final/voice/${(preferred ?? heroVariant ?? entries[0]).file}`);
 }

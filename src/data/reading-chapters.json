@@ -1109,6 +1109,29 @@
   },
   {
     "id": 15,
+    "label": "AN · IN · ON",
+    "letters": [
+      "an",
+      "in",
+      "on"
+    ],
+    "title": "Les sons nasaux",
+    "boss": "Le Dragon Ronchon",
+    "hue": 195,
+    "color": "#56cfe1",
+    "intro": [],
+    "outro": [],
+    "tip": "AN, IN et ON sont des sons nasaux : on les entend dans maman, lapin et ballon.",
+    "stage": {
+      "camera": {
+        "orbit": 0,
+        "distance": 10
+      },
+      "actors": {}
+    }
+  },
+  {
+    "id": 16,
     "label": "★",
     "letters": [],
     "title": "Le Grand Défi",
