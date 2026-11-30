@@ -2,6 +2,15 @@ node_modules/
 dist/
 dist-server/
 assets/
+!src/assets/
+src/assets/*
+!src/assets/cartoon-studio/
+src/assets/cartoon-studio/*
+!src/assets/cartoon-studio/reading-victory-*.png
+!src/assets/cartoon-studio/cartoon-narrator-reading-victory-*.wav
+!src/assets/cartoon-studio/cartoon-reading-victory-*.mp4
+!src/assets/cartoon-studio/cartoon-reading-victory-music.flac
+!src/assets/cartoon-studio/cartoon-main-music.mp3
 **/__pycache__/
 .env
 .env.*

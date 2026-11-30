@@ -1,6 +1,7 @@
 import { syllablesOf, VOWELS } from "./syllables";
 import type { Chapter } from "./chapter";
 import chapterData from "./reading-chapters.json";
+import readingVictoryVideo from "../assets/cartoon-studio/cartoon-reading-victory-03.mp4?url";
 
 export type MissionType =
 	| "vowels"
@@ -50,7 +51,7 @@ export const MISSION_INFO: Record<
 	},
 	"see-sound": {
 		title: "Les bulles d’écoute",
-		help: "Regarde la syllabe et trouve le bon son.",
+		help: "Lis la syllabe, écoute les bulles, puis choisis celle qui fait le même son.",
 	},
 	"find-images": {
 		title: "Images ensorcelées",
@@ -90,7 +91,11 @@ export const MISSION_INFO: Record<
 	},
 };
 
-export const CHAPTERS: LetterChapter[] = chapterData as LetterChapter[];
+export const CHAPTERS: LetterChapter[] = chapterData.map((chapter) => ({
+	...chapter,
+	...(chapter.id === 16 ? { victoryVideo: readingVictoryVideo } : {}),
+})) as LetterChapter[];
+export const READING_FINAL_VICTORY_CAPTION = "Le Grand Défi était remporté ! Le Roi Chuuut était vaincu et les syllabes étaient libres. Mochi sourit : les mots allaient retrouver le royaume.";
 
 /* chapter definitions live in reading-chapters.json so the dialogue editor
  * and runtime share the same source of truth. */

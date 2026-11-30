@@ -13,9 +13,12 @@ const captionText = [
 ].join("\n");
 const captionTrack = `data:text/vtt;charset=utf-8,${encodeURIComponent(captionText)}`;
 
-export function ChapterVideo({ src, title, onEnd }: { src: string; title: string; onEnd: () => void }) {
+export function ChapterVideo({ src, title, onEnd, showCaptions = true, captionText }: { src: string; title: string; onEnd: () => void; showCaptions?: boolean; captionText?: string }) {
 	const videoRef = useRef<HTMLVideoElement>(null);
 	const [playbackBlocked, setPlaybackBlocked] = useState(false);
+	const customCaptionTrack = captionText
+		? `data:text/vtt;charset=utf-8,${encodeURIComponent(["WEBVTT", "", "00:00:00.000 --> 00:00:10.833", captionText, ""].join("\n"))}`
+		: undefined;
 
 	useEffect(() => {
 		const video = videoRef.current;
@@ -34,7 +37,7 @@ export function ChapterVideo({ src, title, onEnd }: { src: string; title: string
 				preload="auto"
 				onEnded={onEnd}
 				className="h-full w-full object-contain"
-			><track kind="captions" srcLang="fr" label="Français" src={captionTrack} default /></video>
+			>{(customCaptionTrack || showCaptions) && <track kind="captions" srcLang="fr" label="Français" src={customCaptionTrack ?? captionTrack} />}</video>
 			{playbackBlocked && (
 				<button
 					type="button"

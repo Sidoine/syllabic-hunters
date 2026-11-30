@@ -71,9 +71,9 @@ fourmi|🐜|four-mi|_,mi
 caméra|🎥|ca-mé-ra|ca,mé,ra
 midi|🕛|mi-di|mi,di
 malade|🤒|ma-la-de|ma,la
-rat|🐀|ra[t]|ra
+rat|🐀|ra[t]|ra|rah
 radio|📻|ra-dio|ra,_
-riz|🍚|ri[z]|ri
+riz|🍚|ri[z]|ri|rie
 sourire|😊|sou-ri-re|sou,ri
 souris|🐭|sou-ri[s]|sou,ri
 robot|🤖|ro-bo[t]|ro,bo

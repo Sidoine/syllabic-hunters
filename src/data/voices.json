@@ -683,7 +683,7 @@
     "character": "mochi",
     "file": "mission-write-word-3a1c4ddd115c.wav",
     "prompt_hash": "3a1c4ddd115c",
-    "available": false
+    "available": true
   },
   {
     "phrase": "écureuil",
@@ -1190,6 +1190,13 @@
     "available": true
   },
   {
+    "phrase": "lis la syllabe. écoute les bulles, puis choisis celle qui fait le même son.",
+    "character": "mochi",
+    "file": "mission-see-sound-1bc6ca96b1f2.wav",
+    "prompt_hash": "1bc6ca96b1f2",
+    "available": true
+  },
+  {
     "phrase": "lis le mot secret toute seule, syllabe par syllabe. puis touche la bonne image.",
     "character": "mochi",
     "file": "mission-read-word-35dc37c0949f.wav",
@@ -1621,7 +1628,7 @@
     "character": "mochi",
     "file": "mission-comprehension-question-nasal-ruban-02d2558b9f39.wav",
     "prompt_hash": "02d2558b9f39",
-    "available": false
+    "available": true
   },
   {
     "phrase": "oui, c'est ça !",
@@ -1894,7 +1901,7 @@
     "character": "mochi",
     "file": "mission-comprehension-question-nasal-ballon-dfb09f22b787.wav",
     "prompt_hash": "dfb09f22b787",
-    "available": false
+    "available": true
   },
   {
     "phrase": "quatorze",
@@ -1929,7 +1936,7 @@
     "character": "mochi",
     "file": "mission-comprehension-question-nasal-animal-ce35c99cb461.wav",
     "prompt_hash": "ce35c99cb461",
-    "available": false
+    "available": true
   },
   {
     "phrase": "quel animal suis-je ?",
@@ -1988,6 +1995,13 @@
     "available": true
   },
   {
+    "phrase": "rah",
+    "character": "mochi",
+    "file": "syllable-ra-b5654642c7a8.wav",
+    "prompt_hash": "b5654642c7a8",
+    "available": true
+  },
+  {
     "phrase": "rakoro s'est enfui! rat, riz, rot, rue, ré, roue : super!",
     "character": "yuki",
     "file": "story-yuki-rakoro-s-est-enfui-rat-riz-rot-rue-re-roue-super-31cfa3-64064f2f5236.wav",
@@ -1995,24 +2009,10 @@
     "available": true
   },
   {
-    "phrase": "rat",
-    "character": "mochi",
-    "file": "syllable-ra-7c0730d84024.wav",
-    "prompt_hash": "7c0730d84024",
-    "available": true
-  },
-  {
     "phrase": "ré",
     "character": "mochi",
     "file": "syllable-re-60351e6e4a32.wav",
     "prompt_hash": "60351e6e4a32",
-    "available": true
-  },
-  {
-    "phrase": "regarde la syllabe. touche les bulles pour les écouter, puis choisis celle qui chante la bonne syllabe.",
-    "character": "mochi",
-    "file": "mission-see-sound-c6696fe14c85.wav",
-    "prompt_hash": "c6696fe14c85",
     "available": true
   },
   {
@@ -2037,10 +2037,10 @@
     "available": true
   },
   {
-    "phrase": "riz",
+    "phrase": "rie",
     "character": "mochi",
-    "file": "syllable-ri-63b143ba9e48.wav",
-    "prompt_hash": "63b143ba9e48",
+    "file": "syllable-ri-b75a0b1a9143.wav",
+    "prompt_hash": "b75a0b1a9143",
     "available": true
   },
   {
@@ -2156,6 +2156,13 @@
     "available": true
   },
   {
+    "phrase": "sé",
+    "character": "mochi",
+    "file": "syllable-se-8d8de1b30dcc.wav",
+    "prompt_hash": "8d8de1b30dcc",
+    "available": true
+  },
+  {
     "phrase": "seau",
     "character": "mochi",
     "file": "syllable-so-363f5b0179e5.wav",
@@ -2174,13 +2181,6 @@
     "character": "yuki",
     "file": "math-number-07-sept-fa26e10ddd42.wav",
     "prompt_hash": "fa26e10ddd42",
-    "available": true
-  },
-  {
-    "phrase": "ses",
-    "character": "mochi",
-    "file": "syllable-se-dc42302f5310.wav",
-    "prompt_hash": "dc42302f5310",
     "available": true
   },
   {
@@ -2356,6 +2356,13 @@
     "character": "mochi",
     "file": "syllable-to-0d2f2f5eac23.wav",
     "prompt_hash": "0d2f2f5eac23",
+    "available": true
+  },
+  {
+    "phrase": "touche une voyelle pour former une syllabe avec la consonne, puis écoute-la !",
+    "character": "mochi",
+    "file": "mission-fusion-learn-6f6aa8264453.wav",
+    "prompt_hash": "6f6aa8264453",
     "available": true
   },
   {

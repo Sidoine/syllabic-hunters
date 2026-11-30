@@ -4801,6 +4801,17 @@
     "prompt_hash": "62086b906b08"
   },
   {
+    "speaker": "mochi",
+    "lookup_text": "touche une voyelle pour former une syllabe avec la consonne, puis écoute-la !",
+    "source": "recorded-line",
+    "name": "mission-fusion-learn",
+    "text": "touche une voyelle pour former une syllabe avec la consonne, puis écoute-la !",
+    "clone_profile": "mochi",
+    "seed": 27,
+    "file": "mission-fusion-learn-6f6aa8264453.wav",
+    "prompt_hash": "6f6aa8264453"
+  },
+  {
     "name": "mission-fusion-quiz",
     "text": "écoute bien. quelle voyelle faut-il coller ?",
     "tone": "calm",
@@ -4891,16 +4902,16 @@
   },
   {
     "name": "mission-see-sound",
-    "text": "regarde la syllabe. touche les bulles pour les écouter, puis choisis celle qui chante la bonne syllabe.",
+    "text": "lis la syllabe. écoute les bulles, puis choisis celle qui fait le même son.",
     "tone": "calm",
     "seed": 2,
     "tone_text": "Voix féminine jeune, française de Paris, claire, chaleureuse et pédagogique. Articulation soignée, débit adapté à une enfant, intonation vivante.",
     "speaker": "mochi",
-    "lookup_text": "regarde la syllabe. touche les bulles pour les écouter, puis choisis celle qui chante la bonne syllabe.",
+    "lookup_text": "lis la syllabe. écoute les bulles, puis choisis celle qui fait le même son.",
     "source": "recorded-line",
     "clone_profile": "mochi",
-    "file": "mission-see-sound-c6696fe14c85.wav",
-    "prompt_hash": "c6696fe14c85"
+    "file": "mission-see-sound-1bc6ca96b1f2.wav",
+    "prompt_hash": "1bc6ca96b1f2"
   },
   {
     "speaker": "mochi",
@@ -5907,14 +5918,14 @@
   },
   {
     "name": "syllable-ra",
-    "text": "rat",
+    "text": "rah",
     "speaker": "mochi",
-    "lookup_text": "rat",
+    "lookup_text": "rah",
     "source": "recorded-line",
     "clone_profile": "mochi",
     "seed": 27,
-    "file": "syllable-ra-7c0730d84024.wav",
-    "prompt_hash": "7c0730d84024"
+    "file": "syllable-ra-b5654642c7a8.wav",
+    "prompt_hash": "b5654642c7a8"
   },
   {
     "name": "syllable-re",
@@ -5929,14 +5940,14 @@
   },
   {
     "name": "syllable-ri",
-    "text": "riz",
+    "text": "rie",
     "speaker": "mochi",
-    "lookup_text": "riz",
+    "lookup_text": "rie",
     "source": "recorded-line",
     "clone_profile": "mochi",
     "seed": 27,
-    "file": "syllable-ri-63b143ba9e48.wav",
-    "prompt_hash": "63b143ba9e48"
+    "file": "syllable-ri-b75a0b1a9143.wav",
+    "prompt_hash": "b75a0b1a9143"
   },
   {
     "name": "syllable-ro",
@@ -5984,14 +5995,14 @@
   },
   {
     "name": "syllable-se",
-    "text": "ses",
+    "text": "sé",
     "speaker": "mochi",
-    "lookup_text": "ses",
+    "lookup_text": "sé",
     "source": "recorded-line",
     "clone_profile": "mochi",
     "seed": 27,
-    "file": "syllable-se-dc42302f5310.wav",
-    "prompt_hash": "dc42302f5310"
+    "file": "syllable-se-8d8de1b30dcc.wav",
+    "prompt_hash": "8d8de1b30dcc"
   },
   {
     "name": "syllable-si",

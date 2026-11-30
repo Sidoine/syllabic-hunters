@@ -10,13 +10,19 @@ import {
 	type CartoonStageId,
 	type ReviewStageId,
 } from "../data/cartoonStudio";
+import readingVictoryMusicUrl from "../assets/cartoon-studio/cartoon-reading-victory-music.flac?url";
+import mainCartoonMusicUrl from "../assets/cartoon-studio/cartoon-main-music.mp3?url";
 
 const PROJECT_KEY = "syllabic-hunters-cartoon-studio-v1";
 const PROJECT_MUSIC_KEY = "syllabic-hunters-cartoon-studio-music-v1";
 const PROJECTS_KEY = "syllabic-hunters-cartoon-studio-projects-v1";
+const ACTIVE_PROJECT_KEY = "syllabic-hunters-cartoon-studio-active-project-v1";
 const DB_NAME = "syllabic-hunters-cartoon-studio";
 const DB_STORE = "assets";
 const MUSIC_ASSET_KEY = "project:background-music";
+const MAIN_CARTOON_MUSIC_FILE = "cartoon-main-music.mp3";
+const READING_VICTORY_MUSIC_FILE = "cartoon-reading-victory-music.flac";
+const READING_VICTORY_MUSIC_PROMPT = "Musique instrumentale de conte fantastique pour Mochi et la victoire de la région Lecture : célesta délicat, flûte douce, cordes pizzicato, harpe et cordes chaleureuses sur un rythme léger. Thème d'aventure curieux et enjoué, tension douce pendant le défi, éclat triomphant à la victoire, retour paisible du roi, puis conclusion chaleureuse et pleine d'espoir. Mélodie claire, transitions fluides et arrangement discret sous la narration. Sans chant, paroles, chœur, dialogue, bruitages ni percussions fortes.";
 const DEFAULT_MUSIC_PROMPT = "Musique instrumentale originale pour un conte animé peint à la main : ouverture féerique, chaleureuse et curieuse avec célesta, flûte douce et cordes pizzicato; une couleur mystérieuse apparaît lorsque le silence tombe; la fin retrouve une lumière tendre et pleine d'espoir. Mélodie simple et mémorable, arrangement léger qui reste discret sous la narration, transitions fluides, sans voix, sans paroles, sans bruitages, sans percussion forte.";
 const REVIEW_STAGES: ReviewStageId[] = [
 	"image-prompt",
@@ -90,11 +96,25 @@ function clipDurationTarget(scene: CartoonScene) {
 	return Math.min(15, Math.max(5, Math.ceil((scene.narrationDurationSeconds + 0.5) * 10) / 10));
 }
 
+function expectedClipDuration(scene: CartoonScene) {
+	const target = clipDurationTarget(scene);
+	if (target === undefined) return undefined;
+	const frames = Math.max(5, Math.round(target * 24));
+	const modelFrames = frames + (5 - (frames % 17) + 17) % 17;
+	return modelFrames / 24;
+}
+
+function clipDurationMatchesNarration(scene: CartoonScene) {
+	if (!scene.clipDurationSeconds || !scene.narrationDurationSeconds) return false;
+	return scene.clipDurationSeconds >= scene.narrationDurationSeconds - 0.1 &&
+		scene.clipDurationSeconds <= (expectedClipDuration(scene) ?? 15) + 1;
+}
+
 function clipPromptWithDuration(scene: CartoonScene) {
 	const duration = clipDurationTarget(scene);
 	if (!duration) return scene.motionPrompt;
 	const seconds = duration.toFixed(1);
-	return `${scene.motionPrompt}\n\nDans ComfyUI, règle le paramètre « duration » à ${seconds} secondes. Durée cible : ${seconds} secondes, en un seul plan 16:9. Faire durer le mouvement jusqu'à la fin de la narration, puis maintenir une pose stable si nécessaire. Pas de coupe.`;
+	return `${scene.motionPrompt}\n\nDans ComfyUI · MiniMax H3, règle explicitement « duration (seconds) » sur ${seconds} s. Cette valeur est un paramètre du workflow, pas seulement une indication dans le prompt. Le modèle arrondit la sortie à son pas d'images de 17 images à 24 i/s : la vidéo finale sera légèrement plus longue que la valeur demandée. Durée minimale pour couvrir la narration : ${formatDuration(scene.narrationDurationSeconds ?? 0)}. Produire un seul plan 16:9 et garder l'action en mouvement jusqu'à la dernière phrase.`;
 }
 
 function formatDuration(seconds: number) {
@@ -150,17 +170,37 @@ function loadScenes(): CartoonScene[] {
 	return freshScenes();
 }
 
-type CartoonProject = { id: string; name: string };
+type CartoonProject = { id: string; name: string; scenario: string };
+const INITIAL_PROJECT_SCENARIO = "Mochi parle sans arrêt. Ses frères menacent d'appeler le Roi Chut. Le roi prend l'avertissement pour une invitation et vient voler les syllabes et la musique. Mochi part chercher un héros pour sauver le royaume.";
+const READING_VICTORY_SCENARIO = "Mochi et le héros traversent le village vers le château. Ils remportent le Grand Défi et libèrent directement les syllabes du coffre. Le Roi Chuuut repart chez lui avec ses démons, puis la région Lecture retrouve ses voix et célèbre sa victoire.";
+function defaultScenarioForProject(id: string) {
+	return id === "reading-victory" ? READING_VICTORY_SCENARIO : INITIAL_PROJECT_SCENARIO;
+}
 function loadProjects(): CartoonProject[] {
 	try {
 		const value = JSON.parse(localStorage.getItem(PROJECTS_KEY) ?? "null");
 		if (Array.isArray(value) && value.length) {
-			const projects = value.filter((item) => typeof item?.id === "string" && typeof item?.name === "string");
-			if (!projects.some((item) => item.id === "reading-victory")) projects.push({ id: "reading-victory", name: "La victoire de la région Lecture" });
+			const projects: CartoonProject[] = value.filter((item) => typeof item?.id === "string" && typeof item?.name === "string").map((item) => ({
+				id: item.id,
+				name: item.name,
+				scenario: typeof item.scenario === "string" ? item.scenario : defaultScenarioForProject(item.id),
+			}));
+			if (!projects.some((item) => item.id === "main")) projects.push({ id: "main", name: "L'arrivée du Roi Chuuut", scenario: INITIAL_PROJECT_SCENARIO });
+			if (!projects.some((item) => item.id === "reading-victory")) projects.push({ id: "reading-victory", name: "La victoire de la région Lecture", scenario: READING_VICTORY_SCENARIO });
 			return projects;
 		}
 	} catch { /* migration vers le projet existant */ }
-	return [{ id: "main", name: "L'arrivée du Roi Chuuut" }, { id: "reading-victory", name: "La victoire de la région Lecture" }];
+	return [
+		{ id: "main", name: "L'arrivée du Roi Chuuut", scenario: INITIAL_PROJECT_SCENARIO },
+		{ id: "reading-victory", name: "La victoire de la région Lecture", scenario: READING_VICTORY_SCENARIO },
+	];
+}
+function loadActiveProjectId() {
+	try {
+		const id = localStorage.getItem(ACTIVE_PROJECT_KEY);
+		if (id && loadProjects().some((project) => project.id === id)) return id;
+	} catch { /* projet par défaut */ }
+	return "reading-victory";
 }
 function loadProjectScenes(id: string) {
 	if (id === "main") return loadScenes();
@@ -171,30 +211,56 @@ function loadProjectScenes(id: string) {
 			const storedScenes = new Map(saved.filter((item) => typeof item?.id === "string").map((item) => [item.id, item]));
 			return READING_VICTORY_SCENES.map((template) => {
 				const item = storedScenes.get(template.id);
-				if (!item) return { ...template, approved: {}, assets: {} };
-				const oldPromptsShowHero = /héros|compagnon|deux amis|les amis/i.test(`${item.imagePrompt} ${item.motionPrompt}`);
+				if (!item) return { ...template, approved: {}, assets: { ...template.assets } };
+				const regenerateDoorScene = template.id === "reading-victory-04" &&
+					(item.assets?.clip !== template.assets.clip || item.motionPrompt !== template.motionPrompt);
 				return {
 					...template,
 					...item,
-					...(oldPromptsShowHero ? { imagePrompt: template.imagePrompt, motionPrompt: template.motionPrompt, approved: {} } : {}),
+					...(regenerateDoorScene ? { motionPrompt: template.motionPrompt } : {}),
+					approved: { ...template.approved, ...(item.approved ?? {}), ...(regenerateDoorScene ? { "clip-review": false } : {}) },
+					assets: { ...template.assets, ...item.assets, ...(regenerateDoorScene ? { clip: template.assets.clip } : {}) },
 				};
 			});
 		}
 	} catch { /* nouveau projet */ }
-	return id === "reading-victory" ? READING_VICTORY_SCENES.map((scene) => ({ ...scene, approved: {}, assets: {} })) : freshScenes();
+	return id === "reading-victory" ? READING_VICTORY_SCENES.map((scene) => ({ ...scene, approved: {}, assets: { ...scene.assets } })) : freshScenes();
 }
 
-function loadMusicState() {
+function loadMusicState(projectId: string) {
 	try {
-		const saved = JSON.parse(localStorage.getItem(PROJECT_MUSIC_KEY) ?? "null");
-		return {
-			prompt: typeof saved?.prompt === "string" ? saved.prompt : DEFAULT_MUSIC_PROMPT,
-			assetName: typeof saved?.assetName === "string" ? saved.assetName : "",
-			approved: saved?.approved === true,
+		const saved = JSON.parse(localStorage.getItem(`${PROJECT_MUSIC_KEY}:${projectId}`) ?? "null");
+		if (saved && typeof saved === "object") return {
+			prompt: projectId === "reading-victory" && saved.assetName === READING_VICTORY_MUSIC_FILE && saved.prompt === DEFAULT_MUSIC_PROMPT
+				? READING_VICTORY_MUSIC_PROMPT
+				: typeof saved.prompt === "string" ? saved.prompt : DEFAULT_MUSIC_PROMPT,
+			assetName: typeof saved.assetName === "string" ? saved.assetName : "",
+			approved: saved.approved === true,
 		};
 	} catch {
-		return { prompt: DEFAULT_MUSIC_PROMPT, assetName: "", approved: false };
+		// Une ancienne sauvegarde locale illisible repart des valeurs du projet.
 	}
+	try {
+		const legacy = JSON.parse(localStorage.getItem(PROJECT_MUSIC_KEY) ?? "null");
+		if (projectId === "reading-victory" && legacy?.assetName === READING_VICTORY_MUSIC_FILE) return {
+			prompt: typeof legacy.prompt === "string" ? legacy.prompt : READING_VICTORY_MUSIC_PROMPT,
+			assetName: legacy.assetName,
+			approved: legacy.approved === true,
+		};
+		if (projectId === "main" && legacy?.assetName && legacy.assetName !== READING_VICTORY_MUSIC_FILE) return {
+			prompt: typeof legacy.prompt === "string" ? legacy.prompt : DEFAULT_MUSIC_PROMPT,
+			assetName: legacy.assetName,
+			approved: legacy.approved === true,
+		};
+	} catch { /* valeurs de départ du projet */ }
+	if (projectId === "main") return { prompt: DEFAULT_MUSIC_PROMPT, assetName: MAIN_CARTOON_MUSIC_FILE, approved: false };
+	return projectId === "reading-victory"
+		? { prompt: READING_VICTORY_MUSIC_PROMPT, assetName: READING_VICTORY_MUSIC_FILE, approved: false }
+		: { prompt: DEFAULT_MUSIC_PROMPT, assetName: "", approved: false };
+}
+
+function projectMusicAssetKey(projectId: string) {
+	return `${MUSIC_ASSET_KEY}:${projectId}`;
 }
 
 function assetKey(sceneId: string, kind: CartoonAssetKind) {
@@ -394,7 +460,7 @@ function hasStageInput(scene: CartoonScene, stage: ReviewStageId) {
 		case "image-prompt": return Boolean(scene.imagePrompt.trim());
 		case "image-review": return Boolean(scene.assets.image);
 		case "motion-prompt": return Boolean(scene.motionPrompt.trim());
-		case "clip-review": return Boolean(scene.assets.clip);
+		case "clip-review": return Boolean(scene.assets.clip) && clipDurationMatchesNarration(scene);
 		case "narration-text": return Boolean(scene.narration.trim());
 		case "narration-audio": return Boolean(scene.assets.audio);
 	}
@@ -406,11 +472,11 @@ function approvedCount(scene: CartoonScene) {
 
 export function CartoonStudio() {
 	const [projects, setProjects] = useState<CartoonProject[]>(loadProjects);
-	const [activeProjectId, setActiveProjectId] = useState("reading-victory");
-	const [scenes, setScenes] = useState<CartoonScene[]>(() => loadProjectScenes("reading-victory"));
+	const [activeProjectId, setActiveProjectId] = useState(loadActiveProjectId);
+	const [scenes, setScenes] = useState<CartoonScene[]>(() => loadProjectScenes(activeProjectId));
 	const [activeSceneId, setActiveSceneId] = useState(scenes[0]?.id ?? INITIAL_CARTOON_SCENES[0].id);
 	const [activeStage, setActiveStage] = useState<CartoonStageId>(() => firstUnapproved(scenes[0] ?? INITIAL_CARTOON_SCENES[0]));
-	const [initialMusicState] = useState(loadMusicState);
+	const [initialMusicState] = useState(() => loadMusicState(activeProjectId));
 	const [musicPrompt, setMusicPrompt] = useState(initialMusicState.prompt);
 	const [musicAssetName, setMusicAssetName] = useState(initialMusicState.assetName);
 	const [musicApproved, setMusicApproved] = useState(initialMusicState.approved);
@@ -427,6 +493,7 @@ export function CartoonStudio() {
 	const assemblyUrlRef = useRef("");
 	const assemblyCaptionUrlRef = useRef("");
 	const scene = scenes.find((item) => item.id === activeSceneId) ?? scenes[0];
+	const activeProject = projects.find((item) => item.id === activeProjectId);
 	const selectedStage = CARTOON_STAGES[stageIndex(activeStage)];
 	const currentAssetUrl = (kind: CartoonAssetKind) => scene ? (assets[assetKey(scene.id, kind)] ?? "") : "";
 	const allScenesApproved = useMemo(
@@ -447,35 +514,61 @@ export function CartoonStudio() {
 	}, [scenes, activeProjectId]);
 
 	useEffect(() => { try { localStorage.setItem(PROJECTS_KEY, JSON.stringify(projects)); } catch { /* */ } }, [projects]);
+	useEffect(() => { try { localStorage.setItem(ACTIVE_PROJECT_KEY, activeProjectId); } catch { /* */ } }, [activeProjectId]);
 
 	const createProject = () => {
 		const number = projects.length + 1;
-		const project = { id: `cartoon-${Date.now()}`, name: `Nouveau dessin animé ${number}` };
+		const project = { id: `cartoon-${Date.now()}`, name: `Nouveau dessin animé ${number}`, scenario: INITIAL_PROJECT_SCENARIO };
 		setProjects((current) => [...current, project]);
 		setActiveProjectId(project.id);
 		setScenes(freshScenes());
+		const nextMusic = loadMusicState(project.id);
+		setMusicPrompt(nextMusic.prompt);
+		setMusicAssetName(nextMusic.assetName);
+		setMusicApproved(nextMusic.approved);
+		setBackgroundMusicUrl("");
+		setMusicDurationSeconds(undefined);
 		setActiveSceneId(INITIAL_CARTOON_SCENES[0].id);
 		setActiveStage(firstUnapproved(INITIAL_CARTOON_SCENES[0]));
 		clearAssembly();
+	};
+	const updateProjectScenario = (scenario: string) => {
+		setProjects((current) => current.map((project) => project.id === activeProjectId ? { ...project, scenario } : project));
 	};
 	const switchProject = (id: string) => {
 		setActiveProjectId(id);
 		const next = loadProjectScenes(id);
 		setScenes(next);
+		const nextMusic = loadMusicState(id);
+		setMusicPrompt(nextMusic.prompt);
+		setMusicAssetName(nextMusic.assetName);
+		setMusicApproved(nextMusic.approved);
+		setBackgroundMusicUrl("");
+		setMusicDurationSeconds(undefined);
 		setActiveSceneId(next[0]?.id ?? INITIAL_CARTOON_SCENES[0].id);
 		setActiveStage(firstUnapproved(next[0] ?? INITIAL_CARTOON_SCENES[0]));
 		clearAssembly();
 	};
 
 	useEffect(() => {
-		try { localStorage.setItem(PROJECT_MUSIC_KEY, JSON.stringify({ prompt: musicPrompt, assetName: musicAssetName, approved: musicApproved })); }
+		try { localStorage.setItem(`${PROJECT_MUSIC_KEY}:${activeProjectId}`, JSON.stringify({ prompt: musicPrompt, assetName: musicAssetName, approved: musicApproved })); }
 		catch { setStorageWarning("La sauvegarde de la musique est indisponible dans ce navigateur."); }
-	}, [musicPrompt, musicAssetName, musicApproved]);
+	}, [musicPrompt, musicAssetName, musicApproved, activeProjectId]);
 
 	useEffect(() => {
 		let cancelled = false;
 		if (musicAssetName) {
-			void readAsset(MUSIC_ASSET_KEY).then(async (blob) => {
+			void (async () => {
+				let blob = await readAsset(projectMusicAssetKey(activeProjectId));
+				if (!blob && activeProjectId === "main" && musicAssetName !== READING_VICTORY_MUSIC_FILE && musicAssetName !== MAIN_CARTOON_MUSIC_FILE) blob = await readAsset(MUSIC_ASSET_KEY);
+				if (!blob && activeProjectId === "reading-victory" && musicAssetName === READING_VICTORY_MUSIC_FILE) {
+					const response = await fetch(readingVictoryMusicUrl);
+					if (response.ok) blob = await response.blob();
+				}
+				if (!blob && activeProjectId === "main" && musicAssetName === MAIN_CARTOON_MUSIC_FILE) {
+					const response = await fetch(mainCartoonMusicUrl);
+					if (response.ok) blob = await response.blob();
+				}
 				if (!blob || cancelled) return;
 				const url = URL.createObjectURL(blob);
 				backgroundMusicUrlRef.current = url;
@@ -486,12 +579,12 @@ export function CartoonStudio() {
 				} catch {
 					if (!cancelled) setStorageWarning("La musique est chargée, mais sa durée n'a pas pu être détectée.");
 				}
-			}).catch(() => {
+			})().catch(() => {
 				if (!cancelled) setStorageWarning("La musique sauvegardée n'a pas pu être rouverte. Réimporte-la pour continuer.");
 			});
 		}
 		return () => { cancelled = true; };
-	}, [musicAssetName]);
+	}, [musicAssetName, activeProjectId]);
 
 	useEffect(() => {
 		let cancelled = false;
@@ -503,7 +596,7 @@ export function CartoonStudio() {
 					const key = assetKey(item.id, kind);
 					if (urlRef.current[key]) continue;
 					try {
-						const blob = storedAsset.startsWith("/assets/work/cartoon-studio/")
+						const blob = storedAsset.startsWith("/")
 							? await fetch(storedAsset).then((response) => {
 								if (!response.ok) throw new Error("Image de storyboard introuvable.");
 								return response.blob();
@@ -621,7 +714,7 @@ export function CartoonStudio() {
 	const handleMusicUpload = async (file?: File) => {
 		if (!file) return;
 		try {
-			await storeAsset(MUSIC_ASSET_KEY, file);
+			await storeAsset(projectMusicAssetKey(activeProjectId), file);
 			const url = URL.createObjectURL(file);
 			if (backgroundMusicUrlRef.current) URL.revokeObjectURL(backgroundMusicUrlRef.current);
 			backgroundMusicUrlRef.current = url;
@@ -713,8 +806,8 @@ export function CartoonStudio() {
 		return (
 		<div className="space-y-4">
 			{url && kind === "image" && <img src={url} alt={`Plan généré : ${scene.title}`} className="max-h-[min(50vh,34rem)] w-full rounded-2xl border border-white/15 bg-black/20 object-contain" />}
-			{url && kind === "clip" && <video src={url} controls playsInline className="max-h-[min(50vh,34rem)] w-full rounded-2xl border border-white/15 bg-black/30"><track kind="captions" srcLang="fr" label="Français" src={captionTrackUrl(scene.narration)} default /></video>}
-			{url && kind === "audio" && <audio src={url} controls className="w-full"><track kind="captions" srcLang="fr" label="Français" src={captionTrackUrl(scene.narration)} default /></audio>}
+			{url && kind === "clip" && <video src={url} controls playsInline className="max-h-[min(50vh,34rem)] w-full rounded-2xl border border-white/15 bg-black/30"><track kind="captions" srcLang="fr" label="Français" src={captionTrackUrl(scene.narration)} /></video>}
+			{url && kind === "audio" && <audio src={url} controls className="w-full"><track kind="captions" srcLang="fr" label="Français" src={captionTrackUrl(scene.narration)} /></audio>}
 			<label className="flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-violet-200/35 bg-white/[0.035] p-6 text-center transition hover:border-cyan-200/65 hover:bg-white/[0.07]">
 				<span className="text-3xl">{kind === "image" ? "🖼️" : kind === "clip" ? "🎞️" : "🎙️"}</span>
 				<span className="mt-2 font-bold text-white">{url ? "Remplacer le fichier" : title}</span>
@@ -734,8 +827,8 @@ export function CartoonStudio() {
 					<div className="flex min-w-0 items-center gap-3">
 						<div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-fuchsia-500 to-violet-700 text-2xl shadow-lg">🎬</div>
 						<div className="min-w-0">
-							<p className="text-xs font-black uppercase tracking-[.2em] text-cyan-200">Atelier narratif · projet 01</p>
-							<h1 className="truncate text-xl font-black sm:text-2xl">L'arrivée du Roi Chuuut</h1>
+							<p className="text-xs font-black uppercase tracking-[.2em] text-cyan-200">Atelier narratif · {activeProject?.name ?? "projet"}</p>
+							<h1 className="truncate text-xl font-black sm:text-2xl">{activeProject?.name ?? "Studio de dessin animé"}</h1>
 						</div>
 					</div>
 					<div className="hidden items-center gap-2 rounded-full border border-fuchsia-200/25 bg-fuchsia-300/10 px-4 py-2 text-xs font-bold text-fuchsia-100 sm:flex">
@@ -773,7 +866,7 @@ export function CartoonStudio() {
 					</section>
 					<section className="rounded-3xl border border-white/10 bg-[#1a1730] p-4">
 						<p className="text-xs font-black uppercase tracking-widest text-violet-200">Le scénario</p>
-						<p className="mt-2 text-sm leading-relaxed text-white/65">Mochi parle sans arrêt. Ses frères menacent d'appeler le Roi Chut. Le roi prend l'avertissement pour une invitation et dérobe les syllabes et la musique avec ses démons. Mochi part trouver un héros.</p>
+						<label className="mt-2 block"><span className="sr-only">Scénario de {activeProject?.name ?? "ce dessin animé"}</span><textarea value={activeProject?.scenario ?? defaultScenarioForProject(activeProjectId)} onChange={(event) => updateProjectScenario(event.target.value)} rows={6} className="w-full resize-y rounded-xl border border-white/10 bg-white/[.035] p-3 text-sm leading-relaxed text-white/70 outline-none transition focus:border-cyan-200/50 focus:text-white" /></label>
 					</section>
 				</aside>
 
@@ -801,7 +894,7 @@ export function CartoonStudio() {
 					<section className="overflow-hidden rounded-3xl border border-white/10 bg-[#1a1730] shadow-2xl">
 						<div className="border-b border-white/10 bg-gradient-to-r from-violet-500/10 via-transparent to-cyan-400/10 px-5 py-4 sm:px-7">
 							<p className="text-xs font-black uppercase tracking-widest text-white/45">{selectedStage.description}</p>
-							<h2 className="mt-1 text-2xl font-black">{activeStage === "music-review" || activeStage === "assembly" ? "L'arrivée du Roi Chuuut" : scene.title}</h2>
+							<h2 className="mt-1 text-2xl font-black">{activeStage === "music-review" || activeStage === "assembly" ? activeProject?.name ?? "Studio de dessin animé" : scene.title}</h2>
 						</div>
 						<div className="space-y-5 p-5 sm:p-7">
 							{activeStage === "image-prompt" && <>
@@ -828,7 +921,15 @@ export function CartoonStudio() {
 
 							{activeStage === "clip-review" && <>
 								<p className="text-sm leading-relaxed text-white/65">Relis le mouvement, la continuité du personnage et le cadrage. Chaque plan est validé séparément avant l'assemblage.</p>
-								{scene.narrationDurationSeconds && <div className="rounded-2xl border border-cyan-200/20 bg-cyan-300/[.06] p-4"><p className="text-xs font-black uppercase tracking-widest text-cyan-100">Durée de la narration</p><p className="mt-1 text-lg font-black">{formatDuration(scene.narrationDurationSeconds)}</p><p className="mt-1 text-sm text-white/65">Durée cible du clip : environ {formatDuration(clipDurationTarget(scene) ?? scene.narrationDurationSeconds)}. La consigne inclut une courte marge de fin.</p>{scene.narrationDurationSeconds > 14.5 && <p className="mt-2 text-sm font-bold text-amber-100">Cette narration dépasse la durée d'environ 15 secondes de MiniMax H3. Raccourcis-la ou divise la séquence avant de générer le clip.</p>}<button type="button" onClick={() => void copyText(clipPromptWithDuration(scene), "Prompt ComfyUI avec durée cible")} className="mt-3 rounded-xl bg-fuchsia-700 px-4 py-2.5 text-sm font-black shadow-lg transition hover:bg-fuchsia-600">Copier le prompt ComfyUI avec durée cible</button></div>}
+								{scene.narrationDurationSeconds && <div className="rounded-2xl border border-cyan-200/20 bg-cyan-300/[.06] p-4">
+									<p className="text-xs font-black uppercase tracking-widest text-cyan-100">Durée et synchronisation</p>
+									<p className="mt-1 text-lg font-black">Narration : {formatDuration(scene.narrationDurationSeconds)}</p>
+									<p className="mt-1 text-sm text-white/65">Régle « duration (seconds) » sur {formatDuration(clipDurationTarget(scene) ?? scene.narrationDurationSeconds)} dans le workflow MiniMax H3. La durée exportée peut être légèrement plus longue, car le modèle avance par blocs d'images.</p>
+									{scene.clipDurationSeconds !== undefined && <p className="mt-2 text-sm font-bold text-white">Clip chargé : {formatDuration(scene.clipDurationSeconds)}{clipDurationMatchesNarration(scene) ? " · synchronisé" : " · trop court ou trop long"}</p>}
+									{scene.clipDurationSeconds !== undefined && !clipDurationMatchesNarration(scene) && <p role="status" className="mt-2 text-sm font-bold text-amber-100">Ce clip ne couvre pas toute la narration. Génère-le à la durée indiquée, puis importe-le de nouveau pour pouvoir valider cette étape.</p>}
+									{scene.narrationDurationSeconds > 14.5 && <p className="mt-2 text-sm font-bold text-amber-100">Cette narration dépasse la limite d'environ 15 secondes de MiniMax H3. Raccourcis-la ou divise la séquence avant de générer le clip.</p>}
+									<button type="button" onClick={() => void copyText(clipPromptWithDuration(scene), "Prompt ComfyUI avec durée cible")} className="mt-3 rounded-xl bg-fuchsia-700 px-4 py-2.5 text-sm font-black shadow-lg transition hover:bg-fuchsia-600">Copier le prompt ComfyUI avec durée cible</button>
+								</div>}
 								{renderUpload("clip", ".mp4,.webm,.mov", "Importer le clip généré dans ComfyUI", currentAssetUrl("clip"))}
 							</>}
 
@@ -846,7 +947,7 @@ export function CartoonStudio() {
 							</>}
 
 							{activeStage === "music-review" && <>
-								<div className="rounded-2xl border border-fuchsia-200/20 bg-fuchsia-300/[.06] p-4"><p className="text-xs font-black uppercase tracking-widest text-fuchsia-100">Durée calculée sur les clips</p><p className="mt-1 text-2xl font-black">{formatDuration(totalDurationSeconds)}</p><p className="mt-1 text-sm text-white/65">La musique sera coupée avec la vidéo à la fin du dernier plan et mixée sous les neuf narrations.</p></div>
+								<div className="rounded-2xl border border-fuchsia-200/20 bg-fuchsia-300/[.06] p-4"><p className="text-xs font-black uppercase tracking-widest text-fuchsia-100">Durée calculée sur les clips</p><p className="mt-1 text-2xl font-black">{formatDuration(totalDurationSeconds)}</p><p className="mt-1 text-sm text-white/65">La musique sera coupée avec la vidéo à la fin du dernier plan et restera discrète sous la narration des scènes.</p></div>
 								<label className="block"><span className="mb-2 block text-sm font-bold text-white/80">Direction musicale</span><textarea value={musicPrompt} onChange={(event) => updateMusicPrompt(event.target.value)} rows={6} className="w-full resize-y rounded-2xl border border-white/15 bg-[#100d20] p-4 text-sm leading-relaxed text-white outline-none transition focus:border-cyan-200/60" /></label>
 								<button type="button" onClick={() => void copyText(musicPromptWithDuration(), "Prompt de musique avec durée cible")} className="rounded-xl bg-fuchsia-700 px-4 py-2.5 text-sm font-black shadow-lg transition hover:bg-fuchsia-600">Copier le prompt ComfyUI ACE-Step</button>
 								{backgroundMusicUrl && <div className="space-y-2 rounded-2xl border border-white/10 bg-[#100d20] p-4"><p className="text-sm font-bold text-white/80">Écouter la musique · {musicAssetName}</p><audio src={backgroundMusicUrl} controls preload="metadata" className="w-full"><track kind="captions" srcLang="fr" label="Français" src={captionTrackUrl("Musique instrumentale d’ambiance")}/></audio><p className="text-xs text-white/50">Durée générée : {musicDurationSeconds ? formatDuration(musicDurationSeconds) : "détection en cours"} · Durée du film : {formatDuration(totalDurationSeconds)}</p></div>}
@@ -862,11 +963,11 @@ export function CartoonStudio() {
 								</div>
 								<button type="button" disabled={!canAssemble || busy} onClick={() => void assemble()} className="rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-5 py-3 font-black text-[#0b231d] shadow-lg transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40">{busy ? "Assemblage en cours…" : "Assembler les séquences avec musique de fond"}</button>
 								{!canAssemble && <p className="text-sm text-amber-100/75">Valide les six étapes de chaque séquence, puis la musique d'ambiance, pour activer l'assemblage.</p>}
-								{assemblyUrl && <div className="space-y-3 rounded-2xl border border-emerald-200/20 bg-emerald-300/[.06] p-4"><video src={assemblyUrl} controls playsInline className="w-full rounded-xl bg-black"><track kind="captions" srcLang="fr" label="Français" src={assemblyCaptionUrl} default /></video><div className="flex flex-wrap gap-3"><a href={assemblyUrl} download="arrivee-du-roi-chuuut.webm" className="inline-flex rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-black text-[#0b231d]">Télécharger le dessin animé</a><a href={assemblyCaptionUrl} download="arrivee-du-roi-chuuut.vtt" className="inline-flex rounded-xl border border-white/15 px-4 py-2.5 text-sm font-bold text-white/75">Télécharger les sous-titres</a></div></div>}
+								{assemblyUrl && <div className="space-y-3 rounded-2xl border border-emerald-200/20 bg-emerald-300/[.06] p-4"><video src={assemblyUrl} controls playsInline className="w-full rounded-xl bg-black"><track kind="captions" srcLang="fr" label="Français" src={assemblyCaptionUrl} /></video><div className="flex flex-wrap gap-3"><a href={assemblyUrl} download="arrivee-du-roi-chuuut.webm" className="inline-flex rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-black text-[#0b231d]">Télécharger le dessin animé</a><a href={assemblyCaptionUrl} download="arrivee-du-roi-chuuut.vtt" className="inline-flex rounded-xl border border-white/15 px-4 py-2.5 text-sm font-bold text-white/75">Télécharger les sous-titres</a></div></div>}
 							</>}
 
 							{activeStage !== "assembly" && activeStage !== "music-review" && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-5">
-								<p className="text-xs text-white/40">{scene.approved[activeStage] ? "Cette étape est validée. Toute modification la rouvrira ainsi que les étapes suivantes." : "La validation est requise pour passer à l'étape suivante."}</p>
+								<p className="text-xs text-white/40">{activeStage === "clip-review" && scene.assets.clip && !clipDurationMatchesNarration(scene) ? "Le clip doit couvrir la narration pour valider cette étape." : scene.approved[activeStage] ? "Cette étape est validée. Toute modification la rouvrira ainsi que les étapes suivantes." : "La validation est requise pour passer à l'étape suivante."}</p>
 								<button type="button" disabled={!hasStageInput(scene, activeStage)} onClick={approveStage} className="rounded-xl bg-gradient-to-r from-cyan-400 to-sky-500 px-5 py-3 font-black text-[#10212d] shadow-lg transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40">{scene.approved[activeStage] ? "Revalider et continuer" : "Valider cette séquence et continuer"} →</button>
 							</div>}
 						</div>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { GameContext, StarField } from "./components/ui";
-import { CHAPTERS, MISSIONS, type Mission } from "./data/reading";
+import { CHAPTERS, MISSIONS, READING_FINAL_VICTORY_CAPTION, type Mission } from "./data/reading";
 import { WORLD_INTRO_LINES } from "./data/story";
 import type { Line } from "./data/chapter";
 import { MATH_CHAPTERS, MATH_MISSIONS, mathChapterMissions, type MathMission } from "./data/math";
@@ -320,16 +320,7 @@ export default function App() {
         demonName: chapter.boss,
         onEnd: () => {
           setSave((current) => ({ ...current, seenOutro: { ...current.seenOutro, [storyKey]: true } }));
-          if (screen.replay) {
-            go(screen.region === "math" ? { name: "math-chapter", ch: screen.ch } : { name: "chapter", ch: screen.ch });
-            return;
-          }
-          const next = screen.ch + 1;
-          const chapterCount = screen.region === "math" ? MATH_CHAPTERS.length : CHAPTERS.length;
-          if (next < chapterCount) {
-            if (screen.region === "math") openMathChapter(next);
-            else openChapter(next);
-          } else go({ name: "maps" });
+          go({ name: "maps" });
         },
       };
       break;
@@ -415,17 +406,7 @@ export default function App() {
                 ...s,
                 seenOutro: { ...s.seenOutro, [storyKey]: true },
               }));
-              if (screen.replay) {
-                go(screen.region === "math" ? { name: "math-chapter", ch: screen.ch } : { name: "chapter", ch: screen.ch });
-                return;
-              }
-              const next = screen.ch + 1;
-              const chapterCount = screen.region === "math" ? MATH_CHAPTERS.length : CHAPTERS.length;
-              if (next < chapterCount) {
-                if (screen.region === "math") openMathChapter(next);
-                else openChapter(next);
-              }
-              else go({ name: "maps" });
+              go({ name: "maps" });
             }
           }}
         />
@@ -443,6 +424,8 @@ export default function App() {
         <ChapterVideo
           src={video}
           title={chapter.title}
+          showCaptions={screen.kind === "intro"}
+          captionText={screen.region === "reading" && screen.ch === 16 && screen.kind === "outro" ? READING_FINAL_VICTORY_CAPTION : undefined}
           onEnd={() => {
             if (screen.kind === "intro") go({ name: "map-intro-chapter", region: screen.region, ch: screen.ch });
             else go({ name: "map-outro-chapter", region: screen.region, ch: screen.ch, replay: screen.replay });

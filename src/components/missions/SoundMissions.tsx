@@ -25,7 +25,6 @@ import {
 } from "../ui";
 import {
   confusables,
-  consonantSpoken,
   isVowel,
   type MissionProps,
   poolOf,
@@ -145,7 +144,7 @@ export function FusionMission({ mission, onDone }: MissionProps) {
             <b className="font-read text-2xl">{cons}</b> !
           </>
         }
-        dialogue={dialogue("mochi", `Touche une voyelle pour la coller à la lettre ${consonantSpoken(cons)}, et écoute la syllabe magique !`)}
+        dialogue={dialogue("mochi", "Touche une voyelle pour former une syllabe avec la consonne, puis écoute-la !")}
         round={found.length}
         total={allSyl.length}
         readKey={`learn${cons}`}
@@ -429,7 +428,7 @@ export function SeeSoundMission({ mission, onDone }: MissionProps) {
   return (
     <MissionFrame
       instruction="Lis la syllabe. Écoute les bulles et choisis celle qui fait le bon son !"
-      dialogue={dialogue("mochi", "Regarde la syllabe. Touche les bulles pour les écouter, puis choisis celle qui fait le bon son.")}
+      dialogue={dialogue("mochi", "Lis la syllabe. Écoute les bulles, puis choisis celle qui fait le même son.")}
       round={ri}
       total={rounds.length}
     >
