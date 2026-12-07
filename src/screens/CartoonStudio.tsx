@@ -4,6 +4,7 @@ import { assetUrl } from "../lib/assets";
 import {
 	CARTOON_STAGES,
 	INITIAL_CARTOON_SCENES,
+	MATH_INTRO_SCENES,
 	READING_VICTORY_SCENES,
 	type CartoonAssetKind,
 	type CartoonScene,
@@ -173,8 +174,12 @@ function loadScenes(): CartoonScene[] {
 type CartoonProject = { id: string; name: string; scenario: string };
 const INITIAL_PROJECT_SCENARIO = "Mochi parle sans arrêt. Ses frères menacent d'appeler le Roi Chut. Le roi prend l'avertissement pour une invitation et vient voler les syllabes et la musique. Mochi part chercher un héros pour sauver le royaume.";
 const READING_VICTORY_SCENARIO = "Mochi et le héros traversent le village vers le château. Ils remportent le Grand Défi et libèrent directement les syllabes du coffre. Le Roi Chuuut repart chez lui avec ses démons, puis la région Lecture retrouve ses voix et célèbre sa victoire.";
+const LEGACY_MATH_INTRO_SCENARIO = "Sur la montagne des Nombres, Yuki découvre que le boulier magique s'est arrêté et que ses étoiles se sont dispersées. Elle les replace une à une et montre comment les boules font avancer le calcul. Avec le joueur, le boulier brille à nouveau et ouvre le chemin vers la région Maths.";
+const MATH_INTRO_SCENARIO = "Les montagnes des Mathématiques abritent un boulier magique révéré par tous. Un accident disperse ses étoiles sur les sommets et dans les vallées. Yuri part chercher un héros pour l'aider à les retrouver.";
 function defaultScenarioForProject(id: string) {
-	return id === "reading-victory" ? READING_VICTORY_SCENARIO : INITIAL_PROJECT_SCENARIO;
+	if (id === "reading-victory") return READING_VICTORY_SCENARIO;
+	if (id === "math-intro") return MATH_INTRO_SCENARIO;
+	return INITIAL_PROJECT_SCENARIO;
 }
 function loadProjects(): CartoonProject[] {
 	try {
@@ -183,16 +188,20 @@ function loadProjects(): CartoonProject[] {
 			const projects: CartoonProject[] = value.filter((item) => typeof item?.id === "string" && typeof item?.name === "string").map((item) => ({
 				id: item.id,
 				name: item.name,
-				scenario: typeof item.scenario === "string" ? item.scenario : defaultScenarioForProject(item.id),
+				scenario: item.id === "math-intro" && item.scenario === LEGACY_MATH_INTRO_SCENARIO
+					? MATH_INTRO_SCENARIO
+					: typeof item.scenario === "string" ? item.scenario : defaultScenarioForProject(item.id),
 			}));
 			if (!projects.some((item) => item.id === "main")) projects.push({ id: "main", name: "L'arrivée du Roi Chuuut", scenario: INITIAL_PROJECT_SCENARIO });
 			if (!projects.some((item) => item.id === "reading-victory")) projects.push({ id: "reading-victory", name: "La victoire de la région Lecture", scenario: READING_VICTORY_SCENARIO });
+			if (!projects.some((item) => item.id === "math-intro")) projects.push({ id: "math-intro", name: "Introduction du mode Mathématiques", scenario: MATH_INTRO_SCENARIO });
 			return projects;
 		}
 	} catch { /* migration vers le projet existant */ }
 	return [
 		{ id: "main", name: "L'arrivée du Roi Chuuut", scenario: INITIAL_PROJECT_SCENARIO },
 		{ id: "reading-victory", name: "La victoire de la région Lecture", scenario: READING_VICTORY_SCENARIO },
+		{ id: "math-intro", name: "Introduction du mode Mathématiques", scenario: MATH_INTRO_SCENARIO },
 	];
 }
 function loadActiveProjectId() {
@@ -207,6 +216,20 @@ function loadProjectScenes(id: string) {
 	try {
 		const saved = JSON.parse(localStorage.getItem(`${PROJECT_KEY}:${id}`) ?? "null");
 		if (Array.isArray(saved)) {
+			if (id === "math-intro") {
+				const storedScenes = new Map(saved.filter((item) => typeof item?.id === "string").map((item) => [item.id, item]));
+				const obsoleteMathTitles = new Set(["Le boulier s'est arrêté", "Yuki replace les étoiles", "Bienvenue dans la région Maths"]);
+				return MATH_INTRO_SCENES.map((template) => {
+					const item = storedScenes.get(template.id);
+					if (item && obsoleteMathTitles.has(item.title)) return { ...template, approved: {}, assets: { ...template.assets } };
+					return item ? {
+						...template,
+						...item,
+						approved: { ...template.approved, ...(item.approved ?? {}) },
+						assets: { ...template.assets, ...(item.assets ?? {}), image: item.assets?.image || template.assets.image },
+					} : { ...template, approved: {}, assets: { ...template.assets } };
+				});
+			}
 			if (id !== "reading-victory") return saved;
 			const storedScenes = new Map(saved.filter((item) => typeof item?.id === "string").map((item) => [item.id, item]));
 			return READING_VICTORY_SCENES.map((template) => {
@@ -224,7 +247,9 @@ function loadProjectScenes(id: string) {
 			});
 		}
 	} catch { /* nouveau projet */ }
-	return id === "reading-victory" ? READING_VICTORY_SCENES.map((scene) => ({ ...scene, approved: {}, assets: { ...scene.assets } })) : freshScenes();
+	if (id === "reading-victory") return READING_VICTORY_SCENES.map((scene) => ({ ...scene, approved: {}, assets: { ...scene.assets } }));
+	if (id === "math-intro") return MATH_INTRO_SCENES.map((scene) => ({ ...scene, approved: {}, assets: { ...scene.assets } }));
+	return freshScenes();
 }
 
 function loadMusicState(projectId: string) {

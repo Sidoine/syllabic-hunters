@@ -13,6 +13,10 @@ import victoryScene02Clip from "../assets/cartoon-studio/cartoon-reading-victory
 import victoryScene03Clip from "../assets/cartoon-studio/cartoon-reading-victory-03.mp4?url";
 import victoryScene04Clip from "../assets/cartoon-studio/cartoon-reading-victory-04.mp4?url";
 import victoryScene05Clip from "../assets/cartoon-studio/cartoon-reading-victory-05.mp4?url";
+import mathIntroScene01Image from "../assets/cartoon-studio/math-intro-01.png";
+import mathIntroScene02Image from "../assets/cartoon-studio/math-intro-02.png";
+import mathIntroScene03Image from "../assets/cartoon-studio/math-intro-03.png";
+import mathIntroScene04Image from "../assets/cartoon-studio/math-intro-04.png";
 
 export const CARTOON_STAGES = [
 	{ id: "image-prompt", label: "Textes des images", short: "1", description: "Définir chaque image-clé" },
@@ -153,6 +157,37 @@ export const INITIAL_CARTOON_SCENES: CartoonScene[] = [
 			image: "/assets/work/cartoon-studio/storyboard/scene-09-mochi-departs.jpg",
 			audio: "/assets/work/cartoon-studio/narration/cartoon-narrator-scene-09-mochi-departs.wav",
 		},
+	},
+];
+
+export const MATH_INTRO_SCENES: CartoonScene[] = [
+	{
+		id: "math-intro-01", title: "Les montagnes des Mathématiques",
+		imagePrompt: "Illustration d'animation familiale peinte à la main, gouache et aquarelle texturées, format 16:9. Très grand plan d'ouverture sur les montagnes des Mathématiques : sommets aux formes douces, sentiers en lacets, cascades et vallées parsemées de petites maisons colorées. De minuscules étoiles scintillent sur les crêtes comme des repères. Lumière matinale dorée, atmosphère merveilleuse et accueillante, composition ample qui établit clairement le pays avant de montrer ses habitants. Aucun texte.",
+		motionPrompt: "La caméra survole lentement les vallées et remonte le long des sentiers jusqu'aux sommets baignés de soleil. De petites étoiles scintillent sur les crêtes tandis que les nuages glissent entre les montagnes. Terminer sur une large vue panoramique du pays.",
+		narration: "Au-delà des nuages s'étendent les montagnes des Mathématiques, un pays où les nombres brillent jusque sur les sommets.",
+		approved: {}, assets: { image: mathIntroScene01Image },
+	},
+	{
+		id: "math-intro-02", title: "Le boulier révéré par tous",
+		imagePrompt: "Illustration d'animation familiale peinte à la main, gouache et aquarelle texturées, format 16:9. Au cœur d'un village de montagne, un grand boulier ancien en bois est exposé sous un pavillon ouvert. Ses rangées de perles dorées brillent comme des étoiles. Des habitants de tous âges se rassemblent autour avec respect et gratitude; certains déposent des fleurs, d'autres joignent les mains, tous regardent le boulier avec admiration. Couleurs riches et lumière chaleureuse, le boulier occupe le centre de la composition. Aucun texte.",
+		motionPrompt: "Les villageois se rassemblent paisiblement autour du boulier, déposent des fleurs et lèvent les yeux vers ses perles étoilées. Une lueur douce parcourt les rangées; la caméra avance au milieu de la foule jusqu'au boulier révéré.",
+		narration: "Au village, tous révéraient le grand boulier magique. Ses étoiles guidaient les calculs et éclairaient chaque foyer.",
+		approved: {}, assets: { image: mathIntroScene02Image },
+	},
+	{
+		id: "math-intro-03", title: "L'accident dans la montagne",
+		imagePrompt: "Illustration d'animation familiale peinte à la main, gouache et aquarelle texturées, format 16:9. Sur un sentier escarpé près du village, un accident vient de faire basculer le coffret qui contenait les étoiles du boulier. Les petites étoiles dorées dévalent maintenant les pentes et se dispersent parmi les rochers, les sapins et les fleurs de montagne. Au loin, le pavillon du boulier est visible. Des habitants accourent, surpris et inquiets. Image lisible, mouvement figé au moment où les étoiles s'éparpillent, aucune inscription.",
+		motionPrompt: "Le coffret bascule sur le sentier et les étoiles dorées roulent puis rebondissent dans plusieurs directions le long de la pente. Les habitants se précipitent pour les suivre du regard. La caméra accompagne une étoile jusqu'à ce qu'elle disparaisse derrière un rocher, révélant que les autres sont dispersées sur toute la montagne.",
+		narration: "Mais un jour, un accident renversa le coffret. Toutes les étoiles du boulier roulèrent et se dispersèrent dans la montagne.",
+		approved: {}, assets: { image: mathIntroScene03Image },
+	},
+	{
+		id: "math-intro-04", title: "Yuri cherche un héros",
+		imagePrompt: "Illustration d'animation familiale peinte à la main, gouache et aquarelle texturées, format 16:9. Yuri, une jeune aventurière au design fidèle à sa référence de personnage, quitte le village par le sentier de montagne avec un petit sac et une carte ouverte. Elle interroge avec espoir un groupe de voyageurs qui passent près d'un panneau indicateur; au loin, les pentes où les étoiles se sont perdues scintillent. Aucun héros n'est encore présent ni identifiable. Composition dynamique qui montre le début d'une quête, aucune inscription lisible.",
+		motionPrompt: "Yuri consulte sa carte, puis interpelle les voyageurs qui montent le sentier et leur demande de l'aide. Après leur réponse, elle regarde les sommets où les étoiles sont dispersées et reprend sa route, déterminée à trouver un héros. La caméra la suit depuis le village vers la montagne.",
+		narration: "Yuri partit chercher un héros qui pourrait l'aider à retrouver les étoiles. La grande aventure dans les montagnes des Mathématiques commençait.",
+		approved: {}, assets: { image: mathIntroScene04Image },
 	},
 ];
 
