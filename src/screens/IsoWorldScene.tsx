@@ -2307,6 +2307,8 @@ export function IsoWorldScene({
   useEffect(() => {
     // Recreate the WebGL scene when the external hot-reload revision changes.
     void sceneHmrRevision;
+    // Capture the current layout at scene creation; later edits are applied by render().
+    const { landmarks, stageLayout, sharedStart, splineElements, assetRotations, decorations } = layoutRef.current;
     const host = hostRef.current;
     const scroll = containerRef.current;
     if (!host || !scroll) return;

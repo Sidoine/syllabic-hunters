@@ -28,6 +28,7 @@ export function ChapterVideo({ src, title, onEnd, showCaptions = true, captionTe
 
 	return (
 		<div className="fixed inset-0 z-[120] grid h-dvh w-screen place-items-center bg-black" role="dialog" aria-label={title}>
+			{/* biome-ignore lint/a11y/useMediaCaption: Captions are supplied conditionally for videos that have narration. */}
 			<video
 				ref={videoRef}
 				src={src}
