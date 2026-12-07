@@ -81,7 +81,7 @@ function stopPoint(region: MapStageRegion, index: number) {
 	return { x: x * WORLD_PIXEL_WIDTH, y: y * WORLD_PIXEL_HEIGHT };
 }
 
-export function MapSelectScreen({ save, selection, onHeroChange, onSelectStage, onReading, onMath, onWorldIntro, onSettings, intro, onIntroEnd, backgroundOnly = false }: {
+export function MapSelectScreen({ save, selection, onHeroChange, onSelectStage, onReading, onMath, onWorldIntro, onSettings, intro, onIntroEnd, backgroundOnly = false, renderPaused = false }: {
 	save: Save; selection: MapStageSelection | null; onSelectStage: (selection: MapStageSelection) => void;
 	onHeroChange: (hero: Save["hero"]) => void | Promise<void>;
 	onReading: (chapter: number) => void; onMath: (chapter: number) => void;
@@ -90,6 +90,7 @@ export function MapSelectScreen({ save, selection, onHeroChange, onSelectStage, 
 	intro?: { title: string; lines: Line[]; hue?: number; demonName?: string };
 	onIntroEnd?: () => void;
 	backgroundOnly?: boolean;
+	renderPaused?: boolean;
 }) {
 	const scrollRef = useRef<HTMLDivElement>(null);
 	const dragRef = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
@@ -553,7 +554,7 @@ export function MapSelectScreen({ save, selection, onHeroChange, onSelectStage, 
 				onPointerCancel={() => { dragRef.current = null; }}
 			>
 				<div className="relative" style={{ width: WORLD_PIXEL_WIDTH, height: WORLD_PIXEL_HEIGHT }}>
-					<IsoWorldScene containerRef={scrollRef} layoutKey={mapLayoutKey} stageMarkers={stageMarkers} landmarks={landmarks} pendingAssetKey={pendingAssetKey} stageLayout={stageLayout} sharedStart={sharedStart} splineElements={splineElements} splineType={splineType} assetRotations={assetRotations} decorations={decorations} erasedDecorations={erasedDecorations} editorMode={editorOpen} paintMode={paintMode} brushKind={brushKind} brushModel={brushModels[brushKind]} onEditorSelect={(target) => { setEditorTarget(target); if (target?.kind === "asset" && target.key) { setLandmarkKey(target.key); setPendingAssetKey(null); } }} onEditorMove={onEditorMove} onEditorPaint={onEditorPaint} onEditorErase={onEditorErase} hero={save.hero} cinematic={Boolean(dialogueView)} dialogueHue={dialogueView?.hue} dialogueSpeaker={introLine ? introLine.who === "hero" ? heroSceneSpeaker(save.hero === "milo") : introLine.who : null} dialogueCharacters={dialogueView?.lines.map((line) => line.who === "hero" ? heroSceneSpeaker(save.hero === "milo") : line.who) ?? []} dialogueStage={dialogueStage} dialogueEditMode={Boolean(dialogueEdit)} dialogueExiting={introExiting} onDialogueBubblePosition={onDialogueBubblePosition} onStageClick={onSceneStageClick} onLoadProgress={onMapLoadProgress} />
+					<IsoWorldScene renderPaused={renderPaused} containerRef={scrollRef} layoutKey={mapLayoutKey} stageMarkers={stageMarkers} landmarks={landmarks} pendingAssetKey={pendingAssetKey} stageLayout={stageLayout} sharedStart={sharedStart} splineElements={splineElements} splineType={splineType} assetRotations={assetRotations} decorations={decorations} erasedDecorations={erasedDecorations} editorMode={editorOpen} paintMode={paintMode} brushKind={brushKind} brushModel={brushModels[brushKind]} onEditorSelect={(target) => { setEditorTarget(target); if (target?.kind === "asset" && target.key) { setLandmarkKey(target.key); setPendingAssetKey(null); } }} onEditorMove={onEditorMove} onEditorPaint={onEditorPaint} onEditorErase={onEditorErase} hero={save.hero} cinematic={Boolean(dialogueView)} dialogueHue={dialogueView?.hue} dialogueSpeaker={introLine ? introLine.who === "hero" ? heroSceneSpeaker(save.hero === "milo") : introLine.who : null} dialogueCharacters={dialogueView?.lines.map((line) => line.who === "hero" ? heroSceneSpeaker(save.hero === "milo") : line.who) ?? []} dialogueStage={dialogueStage} dialogueEditMode={Boolean(dialogueEdit)} dialogueExiting={introExiting} onDialogueBubblePosition={onDialogueBubblePosition} onStageClick={onSceneStageClick} onLoadProgress={onMapLoadProgress} />
 					<nav className="sr-only" aria-label="Étapes accessibles de la carte">
 						<button type="button" aria-label={`Le carrefour des découvertes, histoire d’introduction${save.seenIntro[-1] ? ", déjà vue" : ""}`} onClick={() => chooseStage("intro", 0, onWorldIntro)}>Le carrefour des découvertes</button>
 					{chapterDocs.reading.map((chapter) => {

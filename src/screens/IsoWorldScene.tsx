@@ -387,8 +387,9 @@ function applyMapFogToMaterial(material: THREE.Material, state: MapFogState) {
       .replace(
         "#include <opaque_fragment>",
         `
-				float fogClarity = texture2D(mapFogMask, vMapFogWorldPosition.xz / vec2(${WORLD_WIDTH.toFixed(1)}, ${WORLD_DEPTH.toFixed(1)})).r;
-				float fogCloudNoise = texture2D(mapFogMask, vMapFogWorldPosition.xz / vec2(${WORLD_WIDTH.toFixed(1)}, ${WORLD_DEPTH.toFixed(1)})).g;
+				vec2 fogSample = texture2D(mapFogMask, vMapFogWorldPosition.xz / vec2(${WORLD_WIDTH.toFixed(1)}, ${WORLD_DEPTH.toFixed(1)})).rg;
+				float fogClarity = fogSample.r;
+				float fogCloudNoise = fogSample.g;
 				float fogObscurity = (1.0 - fogClarity) * mapFogEnabled;
 				float fogGrayAmount = smoothstep(0.06, 0.52, fogObscurity);
 				float fogFullAmount = smoothstep(0.48, 0.94, fogObscurity);
@@ -1563,6 +1564,7 @@ function reportGLTFLoad(url: string, startedAt: number, failed = false) {
 }
 
 function setInstanceVisible(model: THREE.Group, visible: boolean) {
+  if (model.visible === visible) return;
   model.visible = visible;
   const targets = model.userData.instanceTargets as
     | { mesh: THREE.InstancedMesh; index: number; matrix: THREE.Matrix4 }[]
@@ -2034,6 +2036,8 @@ function addReadingGrass(
     color: "#d9f0b2",
     roughness: 1,
     side: THREE.DoubleSide,
+    // Grass is a flat plane: its front and back cannot both face the camera.
+    forceSinglePass: true,
     depthWrite: true,
   });
   if (fogState) applyMapFogToMaterial(material, fogState);
@@ -2046,6 +2050,10 @@ function addReadingGrass(
   grass.castShadow = false;
   grass.receiveShadow = true;
   const dummy = new THREE.Object3D();
+  const grassBounds = new THREE.Box3();
+  const grassFrustum = new THREE.Frustum();
+  const viewProjection = new THREE.Matrix4();
+  const tuftCenter = new THREE.Vector3();
   const tufts: {
     x: number;
     y: number;
@@ -2136,10 +2144,24 @@ function addReadingGrass(
   grass.instanceMatrix.needsUpdate = true;
   if (grass.instanceColor) grass.instanceColor.needsUpdate = true;
   grass.userData.generatedGrassTexture = texture;
-  grass.userData.mapGrassTufts = tufts;
   if (fogState) applyMapFogToObject(grass, fogState);
   scene.add(grass);
-  return (elapsedMs: number, camera: THREE.Camera) => {
+  const updateBounds = () => {
+    grassBounds.makeEmpty();
+    let maxRadius = 0;
+    for (const tuft of tufts) {
+      grassBounds.expandByPoint(tuftCenter.set(tuft.x, tuft.y, tuft.z));
+      // Pad for the plane's furthest corner, including its full animated rotation.
+      maxRadius = Math.max(maxRadius, Math.hypot(0.39 * tuft.scaleX, 0.86 * tuft.scale));
+    }
+    grassBounds.expandByScalar(maxRadius);
+  };
+  updateBounds();
+  const update = (elapsedMs: number, camera: THREE.Camera) => {
+    viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    grassFrustum.setFromProjectionMatrix(viewProjection);
+    grass.visible = tufts.length > 0 && grassFrustum.intersectsBox(grassBounds);
+    if (!grass.visible) return;
     for (let index = 0; index < tufts.length; index++) {
       const tuft = tufts[index];
       const yaw =
@@ -2154,11 +2176,20 @@ function addReadingGrass(
     }
     grass.instanceMatrix.needsUpdate = true;
   };
+  return {
+    update,
+    updateTerrain(reliefProfile: readonly TerrainReliefMound[]) {
+      for (const tuft of tufts)
+        tuft.y = terrainHeight(tuft.x, tuft.z, reliefProfile);
+      updateBounds();
+    },
+  };
 }
 
 export function IsoWorldScene({
   containerRef,
   layoutKey,
+  renderPaused = false,
   stageMarkers,
   landmarks = MAP_LANDMARKS,
   pendingAssetKey = null,
@@ -2197,6 +2228,7 @@ export function IsoWorldScene({
 }: {
   containerRef: React.RefObject<HTMLDivElement | null>;
   layoutKey: string;
+  renderPaused?: boolean;
   stageMarkers: StageMarkerData[];
   landmarks?: MapLandmarkLayout;
   pendingAssetKey?: MapLandmarkKey | null;
@@ -2240,6 +2272,8 @@ export function IsoWorldScene({
     getMapSceneHmrRevision,
   );
   const hostRef = useRef<HTMLDivElement>(null);
+  const renderPausedRef = useRef(renderPaused);
+  renderPausedRef.current = renderPaused;
   const stageMarkersRef = useRef(stageMarkers);
   stageMarkersRef.current = stageMarkers;
   const layoutRef = useRef({
@@ -2507,7 +2541,10 @@ export function IsoWorldScene({
     let heroPositionInitialized = false;
     let heroDestinationKey = "";
     let heroAnimationFrame = 0;
-    let grassAnimationFrame = 0;
+    let mapAnimationFrame = 0;
+    let needsDraw = false;
+    let needsDialogueBubbleUpdate = false;
+    let needsViewportRefresh = false;
     let heroAnimationStartedAt = 0;
     const heroAnimationStart = new THREE.Vector3();
     const heroAnimationTarget = new THREE.Vector3();
@@ -2526,7 +2563,7 @@ export function IsoWorldScene({
       );
       heroAnchor.position.y += Math.sin(progress * Math.PI) * 0.32;
       renderer.shadowMap.needsUpdate = true;
-      renderer.render(scene, camera);
+      needsDraw = true;
       if (progress < 1)
         heroAnimationFrame = requestAnimationFrame(animateHeroMovement);
     };
@@ -2698,7 +2735,7 @@ export function IsoWorldScene({
             key === "king"
               ? 0.2 + 0.35 * (1 - eased)
               : 0.14 + 0.52 * (1 - eased);
-        renderer.render(scene, camera);
+        needsDraw = true;
         if (progress < 1) requestAnimationFrame(animateEntrance);
         else anchor.userData.dialogueEntranceFinished = true;
       };
@@ -3054,7 +3091,7 @@ export function IsoWorldScene({
           one(bridgeX, bridgeZ, 2.7, MAP_BRIDGE_ROTATION),
         );
     }
-    const updateReadingGrass = addReadingGrass(
+    const readingGrass = addReadingGrass(
       scene,
       mapFogState,
       assetLayers,
@@ -3522,7 +3559,7 @@ export function IsoWorldScene({
       );
       eraseBrushOutline.visible =
         editorModeRef.current && paintModeRef.current === "erase";
-      renderer.render(scene, camera);
+      needsDraw = true;
     };
     const eraseSceneryAt = (x: number, z: number) => {
       const erased: string[] = [];
@@ -3875,15 +3912,7 @@ export function IsoWorldScene({
             } else model.position.y += deltaY;
           }
         }
-        const grass = scene.getObjectByName(
-          "reading-region-grass-billboards",
-        ) as THREE.InstancedMesh | undefined;
-        const tufts = grass?.userData.mapGrassTufts as
-          | { x: number; y: number; z: number }[]
-          | undefined;
-        if (tufts)
-          for (const tuft of tufts)
-            tuft.y = terrainHeight(tuft.x, tuft.z, reliefProfile);
+        readingGrass.updateTerrain(reliefProfile);
         previousTerrainSplineSignature = JSON.stringify(current.splineElements);
       }
       const reliefProfile = scene.userData
@@ -4139,8 +4168,8 @@ export function IsoWorldScene({
       camera.position.lerpVectors(cameraFromPosition, cameraToPosition, eased);
       cameraLookAt.lerpVectors(cameraFromLookAt, cameraToLookAt, eased);
       camera.lookAt(cameraLookAt);
-      renderer.render(scene, camera);
-      updateDialogueBubblePosition();
+      needsDraw = true;
+      needsDialogueBubbleUpdate = true;
       if (rawProgress < 1)
         cameraTransitionFrame = requestAnimationFrame(animateCamera);
       else cameraTransitionFrame = 0;
@@ -4174,12 +4203,15 @@ export function IsoWorldScene({
         else stillVisible = true;
       }
       renderer.shadowMap.needsUpdate = true;
-      renderer.render(scene, camera);
+      needsDraw = true;
       if (stillVisible)
         dialogueExitFrame = requestAnimationFrame(animateDialogueExit);
     };
-    const render = () => {
+    let rendererWidth = 0;
+    let rendererHeight = 0;
+    const render = (allowWhilePaused = false) => {
       if (disposed) return;
+      if (renderPausedRef.current && firstRenderAt !== null && !allowWhilePaused) return;
       renderer.shadowMap.needsUpdate = true;
       if (
         !editorModeRef.current ||
@@ -4207,8 +4239,13 @@ export function IsoWorldScene({
       mapFogState.enabled.value = editorModeRef.current ? 0 : 1;
       const width = host.clientWidth || window.innerWidth;
       const height = host.clientHeight || window.innerHeight;
-      camera.aspect = width / height;
-      camera.updateProjectionMatrix();
+      if (width !== rendererWidth || height !== rendererHeight) {
+        camera.aspect = width / height;
+        camera.updateProjectionMatrix();
+        renderer.setSize(width, height, false);
+        rendererWidth = width;
+        rendererHeight = height;
+      }
       syncEditedLayout();
       for (const handle of riverEditHandles)
         handle.visible = editorModeRef.current && !dialogueEditModeRef.current;
@@ -4403,15 +4440,9 @@ export function IsoWorldScene({
         );
       }
       for (const layer of assetLayers.values()) {
-        if (layer.instancedChunks) {
-          for (const chunk of layer.instancedChunks.values()) {
-            for (const mesh of chunk.meshes) mesh.visible = chunk.indices.some((index) => isNearViewport(layer.placements[index][0], layer.placements[index][1]));
-          }
-        }
         for (const model of layer.models.values()) {
-          setInstanceVisible(model, true);
           const id = model.userData.mapErasableId as string | undefined;
-          if (id && erasedScenery.has(id)) setInstanceVisible(model, false);
+          setInstanceVisible(model, !id || !erasedScenery.has(id));
         }
       }
       for (const marker of markerObjects) {
@@ -4433,15 +4464,31 @@ export function IsoWorldScene({
       loadHero(heroRef.current);
       if (dialogueExitingRef.current && dialogueExitFrame === 0)
         dialogueExitFrame = requestAnimationFrame(animateDialogueExit);
-      renderer.setSize(width, height, false);
-      renderer.render(scene, camera);
-      updateDialogueBubblePosition();
-      if (firstRenderAt === null) firstRenderAt = performance.now();
+      needsDraw = true;
+      needsDialogueBubbleUpdate = true;
     };
     let lastGrassFrame = 0;
-    const animateReadingGrass = (time: number) => {
+    const animateFrame = (time: number) => {
+      mapAnimationFrame = 0;
       if (disposed) return;
-      if (time - lastGrassFrame >= 1000 / 60 - 1) {
+      const paused = renderPausedRef.current;
+      if (paused) {
+        lastGrassFrame = 0;
+        // Keep the last composited frame under the overlay. Redraw only when
+        // the canvas still needs its first frame or its dimensions have changed.
+        const needsResize =
+          (host.clientWidth || window.innerWidth) !== rendererWidth ||
+          (host.clientHeight || window.innerHeight) !== rendererHeight;
+        if (firstRenderAt !== null && !(needsViewportRefresh && needsResize)) return;
+        if (needsResize) render(true);
+      } else {
+        scheduleFrame();
+      }
+      if (needsViewportRefresh) {
+        needsViewportRefresh = false;
+        if (!paused) render();
+      }
+      if (!paused && time - lastGrassFrame >= 1000 / 60 - 1) {
         const frameDelta = lastGrassFrame ? Math.min((time - lastGrassFrame) / 1000, 0.1) : 1 / 60;
         lastGrassFrame = time;
         const seconds = time / 1000;
@@ -4646,10 +4693,23 @@ export function IsoWorldScene({
           wings[0].rotation.y = flap;
           wings[1].rotation.y = -flap;
         });
-        updateReadingGrass(time, camera);
-        renderer.render(scene, camera);
+        needsDraw = true;
       }
-      grassAnimationFrame = requestAnimationFrame(animateReadingGrass);
+      if (needsDraw) {
+        needsDraw = false;
+        camera.updateMatrixWorld();
+        readingGrass.update(time, camera);
+        renderer.render(scene, camera);
+        if (needsDialogueBubbleUpdate) {
+          needsDialogueBubbleUpdate = false;
+          updateDialogueBubblePosition();
+        }
+        if (firstRenderAt === null) firstRenderAt = performance.now();
+      }
+    };
+    const scheduleFrame = () => {
+      if (!mapAnimationFrame && !disposed)
+        mapAnimationFrame = requestAnimationFrame(animateFrame);
     };
     const refreshMarkerBadges = () => {
       if (disposed) return;
@@ -4665,25 +4725,37 @@ export function IsoWorldScene({
       image.addEventListener("error", onBadgeReady, { once: true });
       if (image.complete) onBadgeReady();
     });
-    refreshRef.current = render;
-    const observer = new ResizeObserver(render);
+    const refresh = () => {
+      if (renderPausedRef.current) return;
+      render();
+      scheduleFrame();
+    };
+    refreshRef.current = refresh;
+    const requestViewportRefresh = () => {
+      needsViewportRefresh = true;
+      scheduleFrame();
+    };
+    const requestScrollRefresh = () => {
+      if (!renderPausedRef.current) requestViewportRefresh();
+    };
+    const observer = new ResizeObserver(requestViewportRefresh);
     observer.observe(host);
-    window.addEventListener("resize", render);
-    scroll.addEventListener("scroll", render, { passive: true });
+    window.addEventListener("resize", requestViewportRefresh);
+    scroll.addEventListener("scroll", requestScrollRefresh, { passive: true });
     render();
-    grassAnimationFrame = requestAnimationFrame(animateReadingGrass);
+    scheduleFrame();
     return () => {
       disposed = true;
       disposePlacementPreview();
       resourceObserver?.disconnect();
       if (heroAnimationFrame) cancelAnimationFrame(heroAnimationFrame);
-      if (grassAnimationFrame) cancelAnimationFrame(grassAnimationFrame);
+      if (mapAnimationFrame) cancelAnimationFrame(mapAnimationFrame);
       if (cameraTransitionFrame) cancelAnimationFrame(cameraTransitionFrame);
       if (dialogueExitFrame) cancelAnimationFrame(dialogueExitFrame);
-      if (refreshRef.current === render) refreshRef.current = null;
+      if (refreshRef.current === refresh) refreshRef.current = null;
       observer.disconnect();
-      window.removeEventListener("resize", render);
-      scroll.removeEventListener("scroll", render);
+      window.removeEventListener("resize", requestViewportRefresh);
+      scroll.removeEventListener("scroll", requestScrollRefresh);
       renderer.domElement.removeEventListener(
         "pointerdown",
         onCanvasPointerDown,

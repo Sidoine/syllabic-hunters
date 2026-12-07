@@ -197,7 +197,7 @@ export default function App() {
     else go({ name: "map-outro-chapter", region, ch, replay: true });
   };
 
-  const renderMap = (intro?: { title: string; lines: Line[]; onEnd: () => void; hue?: number; demonName?: string }, backgroundOnly = false) => (
+  const renderMap = (intro?: { title: string; lines: Line[]; onEnd: () => void; hue?: number; demonName?: string }, backgroundOnly = false, renderPaused = false) => (
     <MapSelectScreen
       save={save}
       selection={mapStage}
@@ -215,6 +215,7 @@ export default function App() {
       intro={intro ? { title: intro.title, lines: intro.lines, hue: intro.hue, demonName: intro.demonName } : undefined}
       onIntroEnd={intro?.onEnd}
       backgroundOnly={backgroundOnly}
+      renderPaused={renderPaused}
     />
   );
 
@@ -526,6 +527,11 @@ export default function App() {
   const mapOverlayScreens = ["chapter", "math-chapter", "mission", "math-mission", "coloring", "result", "math-result"];
   const mapIsPrimary = mapPrimaryScreens.includes(screen.name);
   const showMapBackdrop = mapOverlayScreens.includes(screen.name);
+  const pauseMapRendering =
+    showMapBackdrop ||
+    showSettings ||
+    Boolean(storyChooser) ||
+    (screen.name === "chapter-video" && content !== null);
 
   return (
     <GameContext.Provider
@@ -538,7 +544,7 @@ export default function App() {
       <div className="bg-night min-h-full relative overflow-x-hidden">
         <StarField />
         <div className="relative z-10 min-h-screen">
-          {screen.name !== "title" && renderMap(mapIntro, !mapIsPrimary)}
+          {screen.name !== "title" && renderMap(mapIntro, !mapIsPrimary, pauseMapRendering)}
           {showMapBackdrop ? <div className="fixed inset-0 z-[60] overflow-auto overscroll-contain">
             <div className="pointer-events-none fixed inset-0 bg-slate-950/55 backdrop-blur-[3px]" aria-hidden="true" />
             <div className="relative z-10 min-h-full">{content}</div>
