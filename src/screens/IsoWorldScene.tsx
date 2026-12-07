@@ -2523,6 +2523,7 @@ export function IsoWorldScene({
         easedProgress,
       );
       heroAnchor.position.y += Math.sin(progress * Math.PI) * 0.32;
+      renderer.shadowMap.needsUpdate = true;
       renderer.render(scene, camera);
       if (progress < 1)
         heroAnimationFrame = requestAnimationFrame(animateHeroMovement);
@@ -3179,6 +3180,9 @@ export function IsoWorldScene({
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
+    // The sun and most casters are static. Keep the full-resolution shadow map
+    // until a scene change or a moving caster actually requires a new one.
+    renderer.shadowMap.autoUpdate = false;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.3;
@@ -4167,12 +4171,14 @@ export function IsoWorldScene({
           anchor.visible = false;
         else stillVisible = true;
       }
+      renderer.shadowMap.needsUpdate = true;
       renderer.render(scene, camera);
       if (stillVisible)
         dialogueExitFrame = requestAnimationFrame(animateDialogueExit);
     };
     const render = () => {
       if (disposed) return;
+      renderer.shadowMap.needsUpdate = true;
       if (
         !editorModeRef.current ||
         !["brush", "spline"].includes(paintModeRef.current)
@@ -4433,7 +4439,8 @@ export function IsoWorldScene({
     let lastGrassFrame = 0;
     const animateReadingGrass = (time: number) => {
       if (disposed) return;
-      if (time - lastGrassFrame >= 1000 / 30) {
+      if (time - lastGrassFrame >= 1000 / 60 - 1) {
+        const frameDelta = lastGrassFrame ? Math.min((time - lastGrassFrame) / 1000, 0.1) : 1 / 60;
         lastGrassFrame = time;
         const seconds = time / 1000;
         riverTimeUniform.value = seconds;
@@ -4602,7 +4609,7 @@ export function IsoWorldScene({
             );
           if (viewDepth < 3)
             desiredOffset.addScaledVector(cameraForward, 3 - viewDepth);
-          const springDelta = 1 / 30;
+          const springDelta = frameDelta;
           butterfly.screenSpringVelocity.addScaledVector(
             desiredOffset.sub(butterfly.screenSpringOffset).multiplyScalar(4.5),
             springDelta,
